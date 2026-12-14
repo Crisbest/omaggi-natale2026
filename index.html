@@ -1581,15 +1581,17 @@ function doPost(e) {
       let headerBg = 'bg-slate-900 text-white border-slate-800';
 
       if (summaryModalState.category === 'bottle') {
-        categoryList = selectedClients.filter(c => getEffectiveGift(c) === 'PANDORO CON BOTTIGLIA');
+        // Mostra SOLO i clienti PANDORO CON BOTTIGLIA che mancano alla consegna
+        categoryList = selectedClients.filter(c => getEffectiveGift(c) === 'PANDORO CON BOTTIGLIA' && !c.delivered);
         headerTitle = 'PANDORO CON BOTTIGLIA';
-        headerSubtitle = `Solo cliente e omaggio (${categoryList.length})`;
+        headerSubtitle = `Da consegnare (${categoryList.length})`;
         headerIcon = '🍾';
         headerBg = 'bg-wurth-800 text-white border-wurth-900';
       } else if (summaryModalState.category === 'pandoro') {
-        categoryList = selectedClients.filter(c => getEffectiveGift(c) === 'PANDORO');
+        // Mostra SOLO i clienti PANDORO che mancano alla consegna
+        categoryList = selectedClients.filter(c => getEffectiveGift(c) === 'PANDORO' && !c.delivered);
         headerTitle = 'PANDORO';
-        headerSubtitle = `Solo cliente e omaggio (${categoryList.length})`;
+        headerSubtitle = `Da consegnare (${categoryList.length})`;
         headerIcon = '🍰';
         headerBg = 'bg-pine-800 text-white border-pine-900';
       } else if (summaryModalState.category === 'deliveries') {
@@ -1637,9 +1639,12 @@ function doPost(e) {
         `${rowsList.length} ${rowsList.length === 1 ? 'cliente visualizzato' : 'clienti visualizzati'}`;
 
       if (rowsList.length === 0) {
-        const emptyMsg = summaryModalState.category === 'deliveries'
-          ? 'Nessun omaggio risulta ancora consegnato'
-          : 'Nessun cliente in questa selezione';
+        let emptyMsg = 'Nessun cliente in questa selezione';
+        if (summaryModalState.category === 'deliveries') {
+          emptyMsg = 'Nessun omaggio risulta ancora consegnato';
+        } else if (summaryModalState.category === 'bottle' || summaryModalState.category === 'pandoro') {
+          emptyMsg = 'Tutti gli omaggi di questa tipologia sono già stati consegnati!';
+        }
         container.innerHTML = `
           <div class="p-8 text-center space-y-2">
             <div class="text-3xl">📋</div>
