@@ -1,0 +1,1871 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gestione Omaggi Natalizi 2026</title>
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- SheetJS (xlsx) via CDN per import/export Excel e CSV -->
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+          },
+          colors: {
+            wurth: {
+              50: '#fef2f2',
+              100: '#fee2e2',
+              200: '#fecaca',
+              600: '#dc2626',
+              700: '#cc0000',
+              800: '#a30000',
+              900: '#7f0000',
+            },
+            pine: {
+              50: '#f0fdf4',
+              100: '#dcfce7',
+              200: '#bbf7d0',
+              700: '#15803d',
+              800: '#166534',
+              900: '#14532d',
+            },
+            berry: {
+              50: '#fef2f2',
+              100: '#fee2e2',
+              200: '#fecaca',
+              700: '#cc0000',
+              800: '#a30000',
+              900: '#7f0000',
+            },
+            gold: {
+              50: '#fffbeb',
+              100: '#fef3c7',
+              200: '#fde68a',
+              600: '#d97706',
+              700: '#b45309',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    * {
+      -webkit-tap-highlight-color: transparent;
+    }
+    body {
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .toast-anim {
+      animation: fadeSlideUp 0.2s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-wurth-100 selection:text-wurth-900 pb-20 relative">
+
+  <!-- Filigrana (Watermark) Sfondo Logo Würth Centrato e Fisso -->
+  <div aria-hidden="true" class="fixed inset-0 z-0 pointer-events-none flex items-center justify-center overflow-hidden">
+    <svg viewBox="0 0 240 275" class="w-72 sm:w-96 md:w-[440px] h-auto opacity-[0.05] select-none" xmlns="http://www.w3.org/2000/svg">
+      <!-- Parte superiore scudo rosso con tacca bianca centrale -->
+      <path d="M0 0 H102 V38 H138 V0 H240 V106 H0 Z" fill="#CC0000" />
+      <!-- Fascia bianca orizzontale centrale -->
+      <rect x="0" y="106" width="240" height="54" fill="#FFFFFF" />
+      <!-- Scritta WÜRTH in nero grassetto -->
+      <text x="120" y="147" text-anchor="middle" fill="#0F0F0F" font-family="Arial Black, Inter, Impact, sans-serif" font-weight="900" font-size="45" letter-spacing="1.5">WÜRTH</text>
+      <!-- Parte inferiore arrotondata scudo rosso con tacca bianca centrale -->
+      <path d="M0 160 H240 V165 C240 230 188 275 138 275 V236 H102 V275 C52 275 0 230 0 165 Z" fill="#CC0000" />
+    </svg>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed bottom-4 right-4 left-4 sm:left-auto sm:w-96 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Modale di Conferma Personalizzata -->
+  <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 border border-slate-200">
+      <div class="flex items-start gap-3">
+        <div class="p-2.5 rounded-xl bg-berry-50 text-berry-800 shrink-0">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+          </svg>
+        </div>
+        <div>
+          <h3 id="confirm-title" class="text-lg font-bold text-slate-900">Conferma operazione</h3>
+          <p id="confirm-message" class="text-sm text-slate-600 mt-1 leading-relaxed">Sei sicuro di voler procedere?</p>
+        </div>
+      </div>
+      <div class="mt-6 flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
+        <button id="confirm-cancel-btn" type="button" class="w-full sm:w-auto px-4 py-2.5 rounded-xl border border-slate-300 text-slate-700 font-semibold text-sm hover:bg-slate-50 transition">
+          Annulla
+        </button>
+        <button id="confirm-ok-btn" type="button" class="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-berry-800 text-white font-semibold text-sm hover:bg-berry-900 transition shadow-xs">
+          Conferma
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modale Aggiungi Cliente Extra (Doppia Scheda: Da Lista Clienti / Nuovo Manuale) -->
+  <div id="add-client-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-xl w-full border border-slate-200 overflow-hidden flex flex-col max-h-[90vh]">
+      <!-- Header Modale -->
+      <div class="flex items-center justify-between px-5 py-4 border-b border-slate-100 bg-slate-50/70">
+        <h3 class="text-base sm:text-lg font-extrabold text-pine-900 flex items-center gap-2">
+          <span>➕</span> Aggiungi Cliente Extra agli Omaggi
+        </h3>
+        <button type="button" onclick="closeAddClientModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <!-- Selettore Doppia Modalità -->
+      <div class="grid grid-cols-2 gap-1.5 p-2 bg-slate-100 border-b border-slate-200/80">
+        <button
+          type="button"
+          id="extra-tab-existing"
+          onclick="switchExtraTab('existing')"
+          class="py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold transition bg-white text-pine-900 shadow-xs"
+        >
+          📋 Da Lista Clienti (sotto soglia)
+        </button>
+        <button
+          type="button"
+          id="extra-tab-manual"
+          onclick="switchExtraTab('manual')"
+          class="py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold transition text-slate-600 hover:text-slate-900"
+        >
+          ✍️ Nuovo Cliente Manuale
+        </button>
+      </div>
+
+      <!-- SCHEDA A: Scegli da Lista Clienti (sotto soglia) -->
+      <div id="extra-panel-existing" class="p-5 flex-1 overflow-y-auto space-y-3.5">
+        <div class="relative">
+          <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400 pointer-events-none">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+          </span>
+          <input
+            id="extra-search-input"
+            type="text"
+            placeholder="Cerca tra i clienti esclusi (es. Quercus, Bordin...)"
+            oninput="renderExistingExcludedList()"
+            class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-pine-700"
+          />
+        </div>
+
+        <p class="text-xs text-slate-500">
+          Seleziona il cliente e scegli quale confezione assegnargli:
+        </p>
+
+        <div id="extra-existing-list" class="space-y-2 max-h-72 overflow-y-auto pr-1">
+          <!-- Popolato via JS -->
+        </div>
+      </div>
+
+      <!-- SCHEDA B: Nuovo Cliente Manuale -->
+      <form id="extra-panel-manual" class="hidden p-5 flex-1 overflow-y-auto space-y-4">
+        <div>
+          <label for="new-client-name" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">Ragione Sociale / Nome *</label>
+          <input id="new-client-name" type="text" required placeholder="Es. Rossi Costruzioni Srl" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-pine-700" />
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="new-client-revenue" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">Fatturato (€) - Opzionale</label>
+            <input id="new-client-revenue" type="number" step="0.01" min="0" value="0" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-pine-700" />
+          </div>
+          <div>
+            <label for="new-client-gift" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">Confezione Omaggio *</label>
+            <select id="new-client-gift" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm font-bold bg-white focus:outline-none focus:ring-2 focus:ring-pine-700">
+              <option value="PANDORO">🍰 PANDORO</option>
+              <option value="PANDORO CON BOTTIGLIA">🍾 PANDORO CON BOTTIGLIA</option>
+              <option value="ALTRO / PERSONALIZZATO">🎁 ALTRO / PERSONALIZZATO</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label for="new-client-note" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">Note / Indirizzo / Referente</label>
+          <input id="new-client-note" type="text" placeholder="Es. Nuovo contatto, portare in cantiere..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-pine-700" />
+        </div>
+
+        <div class="pt-2 flex flex-col-reverse sm:flex-row sm:justify-end gap-2 border-t border-slate-100">
+          <button type="button" onclick="closeAddClientModal()" class="w-full sm:w-auto px-4 py-2.5 rounded-xl border border-slate-300 text-slate-700 font-semibold text-sm hover:bg-slate-50 transition">
+            Annulla
+          </button>
+          <button type="submit" class="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-pine-900 text-white font-semibold text-sm hover:bg-pine-800 transition shadow-xs">
+            Salva e Aggiungi agli Omaggi
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modale Sincronizzazione Diretta Google Drive / Google Fogli -->
+  <div id="sync-drive-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full border border-slate-200 max-h-[92vh] flex flex-col overflow-hidden">
+      <div class="flex items-center justify-between px-5 py-4 border-b border-slate-100 bg-pine-900 text-white">
+        <h3 class="text-base sm:text-lg font-extrabold flex items-center gap-2">
+          <span>☁️</span> Sincronizzazione Diretta Google Drive / Fogli
+        </h3>
+        <button type="button" onclick="closeSyncModal()" class="p-1.5 rounded-lg text-pine-100 hover:text-white hover:bg-white/15 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <div class="p-5 overflow-y-auto space-y-5 text-sm">
+        <!-- Sezione Configurazione URL Webhook -->
+        <div class="bg-slate-50 p-4 rounded-2xl border border-slate-200 space-y-3">
+          <div class="flex items-center justify-between">
+            <label for="apps-script-url" class="text-xs font-extrabold uppercase tracking-wider text-slate-700">
+              URL Web App Google Apps Script
+            </label>
+            <span id="modal-sync-badge" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-slate-200 text-slate-700">
+              Non collegato
+            </span>
+          </div>
+
+          <input
+            id="apps-script-url"
+            type="url"
+            placeholder="https://script.google.com/macros/s/AKfycb.../exec"
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm font-mono focus:outline-none focus:ring-2 focus:ring-pine-700"
+          />
+
+          <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+            <label class="flex items-center gap-2 cursor-pointer select-none">
+              <input id="auto-sync-checkbox" type="checkbox" checked class="w-4 h-4 rounded text-pine-800 accent-pine-800" />
+              <span class="text-xs sm:text-sm font-semibold text-slate-700">Auto-Sync ad ogni modifica (Consigliato)</span>
+            </label>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" onclick="saveSyncConfig()" class="px-3.5 py-2 rounded-xl bg-pine-900 hover:bg-pine-800 text-white text-xs font-bold transition">
+                Salva e Collega
+              </button>
+              <button type="button" onclick="manualPullFromDrive()" class="px-3 py-2 rounded-xl bg-white border border-slate-300 hover:bg-slate-100 text-slate-800 text-xs font-bold transition">
+                ⬇️ Scarica da Drive
+              </button>
+              <button type="button" onclick="manualPushToDrive()" class="px-3 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold transition">
+                ⬆️ Invia a Drive Ora
+              </button>
+            </div>
+          </div>
+
+          <!-- Link rapido per configurare subito il cellulare -->
+          <div id="magic-link-box" class="hidden pt-2 border-t border-slate-200/80">
+            <p class="text-xs text-slate-600 mb-1.5">
+              <strong>Trucco rapido per il cellulare:</strong> invia questo link su WhatsApp/Email a te stesso. Aprendolo sul telefono si collegherà automaticamente al tuo Google Drive!
+            </p>
+            <div class="flex gap-2">
+              <input id="magic-link-input" type="text" readonly class="flex-1 px-3 py-1.5 rounded-lg bg-white border border-slate-300 text-xs font-mono text-slate-600" />
+              <button type="button" onclick="copyMagicLink()" class="px-3 py-1.5 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold text-xs shrink-0">
+                Copia Link
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Guida in 4 righe + Codice da copiare -->
+        <div class="space-y-2.5">
+          <div class="flex items-center justify-between">
+            <h4 class="font-bold text-slate-900 text-sm">Come collegare il tuo Google Drive in 2 minuti:</h4>
+            <button type="button" onclick="copyAppsScriptCode()" class="px-3 py-1.5 rounded-xl bg-pine-100 hover:bg-pine-200 text-pine-900 font-bold text-xs flex items-center gap-1.5 transition">
+              <span>📋</span> Copia Codice Google Apps Script (1-click)
+            </button>
+          </div>
+          <ol class="list-decimal pl-5 space-y-1 text-xs sm:text-sm text-slate-600 leading-relaxed bg-amber-50/60 p-3.5 rounded-xl border border-amber-200/70">
+            <li>Apri <strong>Google Drive</strong>, crea un nuovo <strong>Foglio Google</strong> (es. <em>Omaggi Natale 2026</em>).</li>
+            <li>Nel menu in alto vai su <strong>Estensioni → Apps Script</strong>, cancella tutto e incolla il codice copiato qui sopra, poi premi Salva (💾).</li>
+            <li>Clicca in alto a destra su <strong>Distribuisci → Nuova distribuzione</strong> → scegli tipo <strong>App Web</strong> → imposta <em>Chi può accedere:</em> <strong>Chiunque</strong> → clicca <strong>Distribuisci</strong> e autorizza.</li>
+            <li>Copia l'<strong>URL App Web</strong> ottenuto e incollalo nel campo qui sopra! L'app creerà e aggiornerà in tempo reale il foglio <code>Lista_Omaggi_2026</code> su Drive.</li>
+          </ol>
+
+          <pre id="apps-script-code-block" class="bg-slate-900 text-slate-100 p-3 rounded-xl text-[11px] font-mono overflow-x-auto max-h-40 select-all">function doGet(e) {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var syncSheet = ss.getSheetByName('_SyncData');
+  if (!syncSheet) {
+    return ContentService.createTextOutput(JSON.stringify({ status: 'empty' }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+  var raw = syncSheet.getRange('A1').getValue();
+  return ContentService.createTextOutput(raw || JSON.stringify({ status: 'empty' }))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+function doPost(e) {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var body = e.postData.contents;
+  var payload = JSON.parse(body);
+
+  // 1. Salva stato JSON completo per sincronizzazione PC <-> Cellulare
+  var syncSheet = ss.getSheetByName('_SyncData') || ss.insertSheet('_SyncData');
+  syncSheet.clear();
+  syncSheet.getRange('A1').setValue(body);
+
+  // 2. Aggiorna foglio leggibile "Lista_Omaggi_2026" su Google Drive
+  var viewSheet = ss.getSheetByName('Lista_Omaggi_2026') || ss.insertSheet('Lista_Omaggi_2026');
+  viewSheet.clear();
+  var rows = [['Ragione Sociale', 'Fatturato 2026 (€)', 'Confezione Omaggio', 'Omaggio Extra', 'Dettaglio Omaggio Extra', 'Stato Consegna', 'Note Consegna', 'Aggiornato il']];
+  var nowStr = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'dd/MM/yyyy HH:mm');
+  
+  (payload.clients || []).forEach(function(c) {
+    if (c.selected) {
+      rows.push([
+        c.name,
+        c.revenue,
+        c.effectiveGiftLabel || c.giftType,
+        c.hasExtraGift ? 'SÌ' : 'NO',
+        c.hasExtraGift ? (c.extraGiftNote || '') : '',
+        c.delivered ? 'CONSEGNATO' : 'DA CONSEGNARE',
+        c.note || '',
+        nowStr
+      ]);
+    }
+  });
+  viewSheet.getRange(1, 1, rows.length, 8).setValues(rows);
+  viewSheet.getRange(1, 1, 1, 8).setFontWeight('bold').setBackground('#CC0000').setFontColor('#ffffff');
+
+  return ContentService.createTextOutput(JSON.stringify({ status: 'ok', count: rows.length - 1 }))
+    .setMimeType(ContentService.MimeType.JSON);
+}</pre>
+        </div>
+      </div>
+
+      <div class="px-5 py-3.5 border-t border-slate-100 bg-slate-50 flex justify-end">
+        <button type="button" onclick="closeSyncModal()" class="px-5 py-2 rounded-xl bg-slate-800 text-white text-sm font-semibold hover:bg-slate-900 transition">
+          Chiudi
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Header Principale con Branding Würth -->
+  <header class="bg-gradient-to-r from-wurth-800 via-wurth-700 to-slate-900 text-white shadow-md sticky top-0 z-30 border-b border-wurth-900">
+    <div class="max-w-6xl mx-auto px-4 py-3 sm:py-3.5 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2.5">
+        <div class="flex items-center gap-3">
+          <!-- Colonna Sinistra: Albero di Natale sopra + Logo Würth subito sotto -->
+          <div class="flex flex-col items-center justify-center bg-white/95 px-2.5 py-1.5 rounded-xl shadow-sm border border-white shrink-0">
+            <span class="text-lg sm:text-xl leading-none select-none mb-1" title="Omaggi Natalizi">🎄</span>
+            <!-- Logo Würth SVG Vettoriale Fedele -->
+            <svg viewBox="0 0 240 275" class="w-8 sm:w-9 h-auto block" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Logo Würth">
+              <path d="M0 0 H102 V38 H138 V0 H240 V106 H0 Z" fill="#CC0000" />
+              <rect x="0" y="106" width="240" height="54" fill="#FFFFFF" />
+              <text x="120" y="147" text-anchor="middle" fill="#0F0F0F" font-family="Arial Black, Inter, Impact, sans-serif" font-weight="900" font-size="45" letter-spacing="1.5">WÜRTH</text>
+              <path d="M0 160 H240 V165 C240 230 188 275 138 275 V236 H102 V275 C52 275 0 230 0 165 Z" fill="#CC0000" />
+            </svg>
+          </div>
+
+          <div>
+            <div class="flex items-center gap-2">
+              <h1 class="text-base sm:text-xl font-extrabold tracking-tight leading-tight">
+                Gestione Omaggi Natalizi 2026
+              </h1>
+            </div>
+            <p class="text-xs text-red-100 font-medium mt-0.5">
+              Omaggio &gt; <span id="header-min-label" class="font-bold text-white">2.500 €</span> • Pandoro con Bottiglia &gt; <span id="header-bottle-label" class="font-bold text-amber-200">6.000 €</span>
+            </p>
+          </div>
+        </div>
+
+        <!-- Pulsante Sync Google Drive / Fogli con Indicatore di Stato -->
+        <button
+          type="button"
+          onclick="openSyncModal()"
+          class="px-3 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-semibold flex items-center gap-2 border border-white/25 transition shrink-0"
+        >
+          <span>☁️ Sync Google Drive / Fogli</span>
+          <span id="header-sync-status" class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-900/75 text-slate-200">
+            Non collegato
+          </span>
+        </button>
+      </div>
+
+      <!-- Barra Soglie Modificabili -->
+      <div class="flex flex-wrap items-center justify-between gap-2 bg-black/25 px-3 py-2 rounded-xl border border-white/15">
+        <div class="flex flex-wrap items-center gap-3 sm:gap-5">
+          <!-- Soglia Minima Omaggio -->
+          <div class="flex items-center gap-1.5">
+            <label for="min-threshold-input" class="text-xs font-semibold text-red-50 whitespace-nowrap">
+              🎁 Omaggio &gt;
+            </label>
+            <div class="relative flex items-center">
+              <span class="absolute left-2 text-slate-500 font-bold text-xs">€</span>
+              <input
+                id="min-threshold-input"
+                type="number"
+                step="100"
+                min="0"
+                value="2500"
+                class="w-24 pl-5 pr-2 py-1 rounded-lg bg-white text-slate-900 font-bold text-xs sm:text-sm text-right focus:outline-none focus:ring-2 focus:ring-amber-400"
+              />
+            </div>
+          </div>
+
+          <!-- Soglia Pandoro con Bottiglia -->
+          <div class="flex items-center gap-1.5">
+            <label for="bottle-threshold-input" class="text-xs font-semibold text-amber-200 whitespace-nowrap">
+              🍾 Con Bottiglia &gt;
+            </label>
+            <div class="relative flex items-center">
+              <span class="absolute left-2 text-slate-500 font-bold text-xs">€</span>
+              <input
+                id="bottle-threshold-input"
+                type="number"
+                step="100"
+                min="0"
+                value="6000"
+                class="w-24 pl-5 pr-2 py-1 rounded-lg bg-white text-slate-900 font-bold text-xs sm:text-sm text-right focus:outline-none focus:ring-2 focus:ring-amber-400"
+              />
+            </div>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onclick="applyNewThresholds()"
+          class="px-3 py-1.5 rounded-lg bg-white hover:bg-red-50 text-wurth-800 font-extrabold text-xs transition shadow-xs whitespace-nowrap"
+        >
+          Applica soglie
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-6xl w-full mx-auto px-4 py-5 space-y-5 relative z-10">
+
+    <!-- 1. Dashboard Riepilogativa (4 Card con Confezioni Distinte + Extra) -->
+    <section aria-label="Riepilogo Omaggi Selezionati" class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+      <!-- Card 1: Totale Omaggi + Clienti con Extra -->
+      <div class="bg-white/95 backdrop-blur-2xs rounded-2xl p-4 shadow-xs border border-slate-200/90 flex flex-col justify-between">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Totale Omaggi</span>
+          <span class="w-8 h-8 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center text-base">🎁</span>
+        </div>
+        <div class="mt-2 flex items-baseline gap-1.5">
+          <span id="stat-total-gifts" class="text-2xl sm:text-3xl font-extrabold text-slate-900">20</span>
+          <span id="stat-total-clients" class="text-xs font-medium text-slate-400">su 83 clienti</span>
+        </div>
+        <p id="stat-extra-info" class="text-[11px] font-semibold text-amber-700 mt-1">0 con omaggio extra</p>
+      </div>
+
+      <!-- Card 2: Confezioni "PANDORO CON BOTTIGLIA" -->
+      <div class="bg-white/95 backdrop-blur-2xs rounded-2xl p-4 shadow-xs border border-wurth-200 flex flex-col justify-between">
+        <div class="flex items-center justify-between">
+          <span class="text-[11px] sm:text-xs font-extrabold uppercase tracking-wider text-wurth-700">PANDORO CON BOTTIGLIA</span>
+          <span class="w-8 h-8 rounded-lg bg-wurth-50 text-wurth-700 flex items-center justify-center text-base shrink-0">🍾</span>
+        </div>
+        <div class="mt-2 flex items-baseline gap-1.5">
+          <span id="stat-pandoro-bottiglia" class="text-2xl sm:text-3xl font-extrabold text-wurth-700">10</span>
+          <span class="text-xs font-semibold text-wurth-700">confezioni</span>
+        </div>
+        <p id="stat-pb-sub" class="text-[11px] text-slate-500 mt-1">Confezione unica &gt; 6.000 €</p>
+      </div>
+
+      <!-- Card 3: Confezioni "PANDORO" (Solo Pandoro semplice, NON sommato!) -->
+      <div class="bg-white/95 backdrop-blur-2xs rounded-2xl p-4 shadow-xs border border-pine-200 flex flex-col justify-between">
+        <div class="flex items-center justify-between">
+          <span class="text-[11px] sm:text-xs font-extrabold uppercase tracking-wider text-pine-800">PANDORO</span>
+          <span class="w-8 h-8 rounded-lg bg-pine-50 text-pine-800 flex items-center justify-center text-base shrink-0">🍰</span>
+        </div>
+        <div class="mt-2 flex items-baseline gap-1.5">
+          <span id="stat-pandoro-solo" class="text-2xl sm:text-3xl font-extrabold text-pine-900">10</span>
+          <span class="text-xs font-semibold text-pine-700">confezioni</span>
+        </div>
+        <p id="stat-p-sub" class="text-[11px] text-slate-500 mt-1">Confezione singola ≤ 6.000 €</p>
+      </div>
+
+      <!-- Card 4: Consegne Completate -->
+      <div class="bg-white/95 backdrop-blur-2xs rounded-2xl p-4 shadow-xs border border-amber-200/90 flex flex-col justify-between">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold uppercase tracking-wider text-amber-800">Consegne</span>
+          <span class="w-8 h-8 rounded-lg bg-amber-50 text-amber-700 flex items-center justify-center text-base">🚚</span>
+        </div>
+        <div class="mt-2 flex items-baseline justify-between">
+          <div>
+            <span id="stat-delivered" class="text-2xl sm:text-3xl font-extrabold text-slate-900">0</span>
+            <span id="stat-delivered-of" class="text-sm font-bold text-slate-400">/ 20</span>
+          </div>
+          <span id="stat-delivered-pct" class="text-xs font-extrabold px-2 py-0.5 rounded-full bg-amber-100 text-amber-900">0%</span>
+        </div>
+        <div class="w-full bg-slate-100 rounded-full h-2 mt-2 overflow-hidden">
+          <div id="delivery-progress-bar" class="bg-pine-700 h-2 rounded-full transition-all duration-300" style="width: 0%"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. Barra Azioni, Ricerca e Filtri Tab -->
+    <section class="bg-white/95 backdrop-blur-2xs rounded-2xl p-3.5 sm:p-4 shadow-xs border border-slate-200/90 space-y-3.5">
+      <!-- Riga Pulsanti Azione -->
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <button
+          type="button"
+          onclick="openAddClientModal('existing')"
+          class="px-4 py-2.5 rounded-xl bg-wurth-700 hover:bg-wurth-800 active:scale-[0.99] text-white text-xs sm:text-sm font-bold shadow-xs transition flex items-center gap-2"
+        >
+          <span>➕ Aggiungi Cliente Extra</span>
+        </button>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <!-- Esporta Excel -->
+          <button
+            type="button"
+            onclick="exportToExcel()"
+            class="px-3.5 py-2.5 rounded-xl bg-pine-800 hover:bg-pine-900 active:scale-[0.99] text-white text-xs sm:text-sm font-semibold shadow-xs transition flex items-center gap-1.5"
+          >
+            <span>📊 Esporta Excel (.xlsx)</span>
+          </button>
+
+          <!-- Carica Excel / Backup -->
+          <label class="cursor-pointer px-3.5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs sm:text-sm font-semibold transition flex items-center gap-1.5">
+            <span>📂 Importa Excel</span>
+            <input type="file" id="file-upload-input" accept=".xlsx,.xls,.csv,.json" class="hidden" onchange="handleFileUpload(event)" />
+          </label>
+
+          <!-- Reset 2026 -->
+          <button
+            type="button"
+            onclick="confirmReset2026()"
+            title="Ripristina i dati originali 2026"
+            class="px-3 py-2.5 rounded-xl bg-slate-100 hover:bg-wurth-50 text-slate-700 hover:text-wurth-700 border border-slate-200 hover:border-wurth-200 text-xs sm:text-sm font-semibold transition flex items-center gap-1"
+          >
+            <span>🔄 Reset</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Riga Ricerca + Tab -->
+      <div class="pt-3 border-t border-slate-100 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <!-- Barra Ricerca -->
+        <div class="relative flex-1">
+          <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400 pointer-events-none">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+          </span>
+          <input
+            id="search-input"
+            type="text"
+            placeholder="Cerca ragione sociale, omaggio extra o note..."
+            class="w-full pl-10 pr-9 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-wurth-700 transition"
+          />
+          <button id="clear-search-btn" type="button" onclick="clearSearch()" class="hidden absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-slate-700 font-bold">
+            ✕
+          </button>
+        </div>
+
+        <!-- Tab Rapidi con Contatori -->
+        <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1 lg:pb-0" role="tablist">
+          <button type="button" onclick="setTab('omaggi')" id="tab-omaggi" class="tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition bg-wurth-700 text-white shadow-xs">
+            Da Omaggare (<span id="count-omaggi">20</span>)
+          </button>
+          <button type="button" onclick="setTab('pending')" id="tab-pending" class="tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition bg-slate-100 text-slate-600 hover:bg-slate-200">
+            Da Consegnare (<span id="count-pending">20</span>)
+          </button>
+          <button type="button" onclick="setTab('delivered')" id="tab-delivered" class="tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition bg-slate-100 text-slate-600 hover:bg-slate-200">
+            Consegnati (<span id="count-delivered">0</span>)
+          </button>
+          <button type="button" onclick="setTab('all')" id="tab-all" class="tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition bg-slate-100 text-slate-600 hover:bg-slate-200">
+            Tutti i Clienti (<span id="count-all">83</span>)
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. Lista Clienti / Schede Operative -->
+    <section id="clients-list" class="space-y-3" aria-label="Elenco Clienti">
+      <!-- Popolato dinamicamente -->
+    </section>
+
+    <!-- Stato Vuoto -->
+    <div id="empty-state" class="hidden bg-white rounded-2xl p-8 text-center border border-slate-200/80 shadow-xs space-y-3">
+      <div class="text-4xl">🎁</div>
+      <h3 class="text-base font-bold text-slate-900">Nessun cliente trovato in questa vista</h3>
+      <p class="text-sm text-slate-500 max-w-md mx-auto">
+        Prova a cercare un altro nominativo, cambia scheda di filtro oppure aggiungi un cliente extra.
+      </p>
+      <div class="pt-1 flex flex-wrap justify-center gap-2">
+        <button type="button" onclick="setTab('all'); clearSearch();" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-800 text-sm font-semibold hover:bg-slate-200 transition">
+          Mostra Tutti i Clienti
+        </button>
+        <button type="button" onclick="openAddClientModal('existing')" class="px-4 py-2 rounded-xl bg-pine-900 text-white text-sm font-semibold hover:bg-pine-800 transition">
+          ➕ Aggiungi Cliente Extra
+        </button>
+      </div>
+    </div>
+
+  </main>
+
+  <script>
+    // =========================================================================
+    // 1. DATI PRECARICATI ESATTI DAL FOGLIO EXCEL (83 CLIENTI)
+    // =========================================================================
+    const PRELOADED_CLIENTS = [
+      {"Ragione sociale":"PATERNO DANIEL SRL","Fatturato TOTALE 2026":36737.62},
+      {"Ragione sociale":"A QUATTRO SRL","Fatturato TOTALE 2026":32854.37},
+      {"Ragione sociale":"MA.SO SRL","Fatturato TOTALE 2026":26302.36},
+      {"Ragione sociale":"FALEGNAMERIA ORO SRL","Fatturato TOTALE 2026":21152.81},
+      {"Ragione sociale":"DUEZETA S.R.L.","Fatturato TOTALE 2026":15253.04},
+      {"Ragione sociale":"OMICRON SRL UNIPERSONALE","Fatturato TOTALE 2026":9559.09},
+      {"Ragione sociale":"A.R.C. DI RIGON CHRISTIAN","Fatturato TOTALE 2026":8205.66},
+      {"Ragione sociale":"MALIBU SERVICE SRL","Fatturato TOTALE 2026":7967.67},
+      {"Ragione sociale":"DUSO NICOLA & FIGLI SNC","Fatturato TOTALE 2026":6723.42},
+      {"Ragione sociale":"FRIGO TETTI","Fatturato TOTALE 2026":6405.0},
+      {"Ragione sociale":"ARREDAMENTI CAPPELLARI","Fatturato TOTALE 2026":5356.33},
+      {"Ragione sociale":"DAL PONTE SRL SEMPLIFICATA","Fatturato TOTALE 2026":4682.41},
+      {"Ragione sociale":"SERRAMENTI GALLIO SNC","Fatturato TOTALE 2026":4278.76},
+      {"Ragione sociale":"IL TUO LEGNO","Fatturato TOTALE 2026":4047.64},
+      {"Ragione sociale":"GRIGIANTE ARREDAMENTI SAS","Fatturato TOTALE 2026":3812.13},
+      {"Ragione sociale":"DOMO SERRAMENTI","Fatturato TOTALE 2026":3775.56},
+      {"Ragione sociale":"TETTI SYSTEM SAS","Fatturato TOTALE 2026":3151.94},
+      {"Ragione sociale":"LEGNAMI CECCON SRL","Fatturato TOTALE 2026":2755.13},
+      {"Ragione sociale":"DE TONI 2.0","Fatturato TOTALE 2026":2717.06},
+      {"Ragione sociale":"REMO DESIGN SRL","Fatturato TOTALE 2026":2526.98},
+      {"Ragione sociale":"QUERCUS SRL","Fatturato TOTALE 2026":2054.14},
+      {"Ragione sociale":"BORDIN IMPIANTI","Fatturato TOTALE 2026":2032.23},
+      {"Ragione sociale":"ARREDAMENTI CROSARA MARIANOSNC","Fatturato TOTALE 2026":1988.56},
+      {"Ragione sociale":"DFG GLASS SRL","Fatturato TOTALE 2026":1978.98},
+      {"Ragione sociale":"IWC S.R.L.S.","Fatturato TOTALE 2026":1875.3},
+      {"Ragione sociale":"TNT MONTAGGI S.A.S.","Fatturato TOTALE 2026":1855.72},
+      {"Ragione sociale":"CENTRO STAND SRL","Fatturato TOTALE 2026":1844.14},
+      {"Ragione sociale":"PAB DI SCHIRO ANDREA","Fatturato TOTALE 2026":1780.51},
+      {"Ragione sociale":"F.LLI FRANZAN DI FLAVIO E DAVIDE SN","Fatturato TOTALE 2026":1672.46},
+      {"Ragione sociale":"CARIOLATO SRL","Fatturato TOTALE 2026":1597.68},
+      {"Ragione sociale":"ZORZI SNC DI ZORZI PIERGIORGIO & C","Fatturato TOTALE 2026":1507.08},
+      {"Ragione sociale":"L.A. LEGNO SNC","Fatturato TOTALE 2026":1487.67},
+      {"Ragione sociale":"SANDONA' GIAMPAOLO","Fatturato TOTALE 2026":1407.85},
+      {"Ragione sociale":"A&F SRL","Fatturato TOTALE 2026":1391.28},
+      {"Ragione sociale":"BAHAUS SRL","Fatturato TOTALE 2026":1372.32},
+      {"Ragione sociale":"ARREDAMENTI CARLI DI CARLI SERGIO E","Fatturato TOTALE 2026":1359.04},
+      {"Ragione sociale":"FRISON GIANNANTONIO","Fatturato TOTALE 2026":1347.0},
+      {"Ragione sociale":"NISKE S.R.L.","Fatturato TOTALE 2026":1321.91},
+      {"Ragione sociale":"RETAIL SOLUTIONS SRL Unipersonale","Fatturato TOTALE 2026":1314.43},
+      {"Ragione sociale":"FERRARI CRISTIAN","Fatturato TOTALE 2026":1280.5},
+      {"Ragione sociale":"FANCHIN ALESSIO","Fatturato TOTALE 2026":1119.59},
+      {"Ragione sociale":"TODESCHINI ARREDAMENTI SNC","Fatturato TOTALE 2026":1087.49},
+      {"Ragione sociale":"IMPRESA FUNEBRE PIDO S.R.L.","Fatturato TOTALE 2026":996.9},
+      {"Ragione sociale":"MODELLERIA MECCANICA","Fatturato TOTALE 2026":981.75},
+      {"Ragione sociale":"MODELLERIA SCLEDENSE SRL","Fatturato TOTALE 2026":978.32},
+      {"Ragione sociale":"SPILLER COPERTURE","Fatturato TOTALE 2026":952.49},
+      {"Ragione sociale":"FALEGNAMERIA TRE B SNC","Fatturato TOTALE 2026":802.1},
+      {"Ragione sociale":"STRAZZER DI STRAZZER ANDREA","Fatturato TOTALE 2026":797.06},
+      {"Ragione sociale":"SANTINI COSTRUZIONI  S.R.L.","Fatturato TOTALE 2026":788.88},
+      {"Ragione sociale":"Omega Station srl","Fatturato TOTALE 2026":776.74},
+      {"Ragione sociale":"CEOLATO ARREDAMENTI sas","Fatturato TOTALE 2026":735.55},
+      {"Ragione sociale":"MOBILIFICIO ROSSI SAS","Fatturato TOTALE 2026":730.42},
+      {"Ragione sociale":"PIANETA LEGNO ARREDAMENTI SRL","Fatturato TOTALE 2026":717.1},
+      {"Ragione sociale":"ERGOPROGETTI SRL","Fatturato TOTALE 2026":686.25},
+      {"Ragione sociale":"MARCAZZAN FALEGNAMERIA","Fatturato TOTALE 2026":682.76},
+      {"Ragione sociale":"VETRERIA SPILLER GILDO SNC","Fatturato TOTALE 2026":485.16},
+      {"Ragione sociale":"FPL ARREDA SRL","Fatturato TOTALE 2026":359.53},
+      {"Ragione sociale":"RODEWAX","Fatturato TOTALE 2026":316.2},
+      {"Ragione sociale":"WAIP SNC","Fatturato TOTALE 2026":307.85},
+      {"Ragione sociale":"CIPPOLEGNO SRL","Fatturato TOTALE 2026":307.8},
+      {"Ragione sociale":"VETRERIA TONIOLO S.R.L.","Fatturato TOTALE 2026":300.64},
+      {"Ragione sociale":"DAVIDE MARCHIORO","Fatturato TOTALE 2026":287.98},
+      {"Ragione sociale":"STRAZZABOSCO LAVORAZIONI DEL LEGNO","Fatturato TOTALE 2026":250.1},
+      {"Ragione sociale":"TECHTO S.R.L.","Fatturato TOTALE 2026":242.53},
+      {"Ragione sociale":"ORVETT S.R.L.","Fatturato TOTALE 2026":225.62},
+      {"Ragione sociale":"ANTIQUA SNC","Fatturato TOTALE 2026":213.91},
+      {"Ragione sociale":"ZAMBON IMBALLAGGI SRL","Fatturato TOTALE 2026":203.0},
+      {"Ragione sociale":"MARMI PESAVENTO","Fatturato TOTALE 2026":202.8},
+      {"Ragione sociale":"IL FAGGIO ARREDAMENTI","Fatturato TOTALE 2026":192.58},
+      {"Ragione sociale":"SAVIO SCALE S.A.S.","Fatturato TOTALE 2026":159.56},
+      {"Ragione sociale":"CRACCO AURELIO & C. SNC","Fatturato TOTALE 2026":157.03},
+      {"Ragione sociale":"FALEGNAMERIA GROLLA SRL","Fatturato TOTALE 2026":124.6},
+      {"Ragione sociale":"MENCATO SRL","Fatturato TOTALE 2026":107.84},
+      {"Ragione sociale":"POLMETAL","Fatturato TOTALE 2026":88.85},
+      {"Ragione sociale":"2 ELLE SNC","Fatturato TOTALE 2026":81.54},
+      {"Ragione sociale":"STORTI LUCIANO SAS","Fatturato TOTALE 2026":69.31},
+      {"Ragione sociale":"M.G. ARREDAMENTI DI TREVISAN MAURIZ","Fatturato TOTALE 2026":56.04},
+      {"Ragione sociale":"ARCA EDIL SRL","Fatturato TOTALE 2026":49.1},
+      {"Ragione sociale":"VETRERIA ZERBATO SNC","Fatturato TOTALE 2026":38.79},
+      {"Ragione sociale":"GUERRA RENATO SNC","Fatturato TOTALE 2026":27.5},
+      {"Ragione sociale":"FALEGNAMERIA PAULINI BRUNO SNC DI P","Fatturato TOTALE 2026":27.17},
+      {"Ragione sociale":"RIGONI DI ASIAGO SRL","Fatturato TOTALE 2026":23.5},
+      {"Ragione sociale":"ITALIAPOSE PAVIMENTI E TENDE SRL","Fatturato TOTALE 2026":0.0}
+    ];
+
+    // =========================================================================
+    // 2. STATO APPLICATIVO E CONFIGURAZIONE SYNC GOOGLE DRIVE
+    // =========================================================================
+    const STORAGE_KEY = 'omaggi_natale_2026_v3';
+    const SYNC_CONFIG_KEY = 'omaggi_natale_2026_drive_sync';
+
+    let state = {
+      minThreshold: 2500,     // Inclusione automatica: Fatturato > 2.500 €
+      bottleThreshold: 6000,  // PANDORO CON BOTTIGLIA: Fatturato > 6.000 €
+      activeTab: 'omaggi',    // 'omaggi' | 'pending' | 'delivered' | 'all'
+      searchQuery: '',
+      clients: []
+    };
+
+    let syncConfig = {
+      scriptUrl: '',
+      autoSync: true,
+      lastSyncAt: null,
+      status: 'disconnected' // 'disconnected' | 'syncing' | 'synced' | 'error'
+    };
+
+    let syncDebounceTimer = null;
+
+    // Formattazione valuta italiana (€ 36.737,62)
+    const euroFmt = new Intl.NumberFormat('it-IT', {
+      style: 'currency',
+      currency: 'EUR',
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2
+    });
+
+    function formatEuro(val) {
+      return euroFmt.format(Number(val) || 0);
+    }
+
+    // Costruisce la lista clienti iniziale
+    function buildInitialClients(rawList, minTh = 2500) {
+      return rawList.map((item, idx) => {
+        const name = item['Ragione sociale'] || item.name || '';
+        const rev = Number(item['Fatturato TOTALE 2026'] !== undefined ? item['Fatturato TOTALE 2026'] : item.revenue) || 0;
+        const meetsMin = rev > minTh;
+        return {
+          id: 'cli_' + idx + '_' + Math.random().toString(36).substring(2, 6),
+          name: name,
+          revenue: rev,
+          selected: meetsMin,           // True se > 2.500 €
+          manualSelection: false,       // True se forzato manualmente
+          giftType: 'AUTO',             // 'AUTO' | 'PANDORO CON BOTTIGLIA' | 'PANDORO' | 'ALTRO / PERSONALIZZATO'
+          hasExtraGift: false,          // Flag per omaggio extra aggiuntivo
+          extraGiftNote: '',            // Nota descrittiva dell'omaggio extra
+          delivered: false,
+          note: '',
+          isCustomAdded: false
+        };
+      });
+    }
+
+    // Restituisce il tipo effettivo della confezione ("PANDORO CON BOTTIGLIA", "PANDORO", "ALTRO / PERSONALIZZATO")
+    function getEffectiveGift(client) {
+      if (client.giftType && client.giftType !== 'AUTO') {
+        return client.giftType;
+      }
+      return client.revenue > state.bottleThreshold ? 'PANDORO CON BOTTIGLIA' : 'PANDORO';
+    }
+
+    function saveLocal() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          minThreshold: state.minThreshold,
+          bottleThreshold: state.bottleThreshold,
+          clients: state.clients
+        }));
+      } catch (e) {
+        console.error('Errore salvataggio localStorage:', e);
+      }
+    }
+
+    // Salva localmente e attiva Auto-Sync verso Google Drive se configurato
+    function commitChanges(triggerCloudSync = true) {
+      saveLocal();
+      if (triggerCloudSync && syncConfig.scriptUrl && syncConfig.autoSync) {
+        clearTimeout(syncDebounceTimer);
+        updateSyncBadgeUI('syncing');
+        syncDebounceTimer = setTimeout(() => {
+          pushToGoogleDrive(true);
+        }, 700);
+      }
+    }
+
+    function loadLocal() {
+      try {
+        // Controlla se l'URL contiene il parametro ?sync=... (Magic Link per cellulare)
+        const params = new URLSearchParams(window.location.search);
+        const urlSyncParam = params.get('sync');
+
+        const savedSync = localStorage.getItem(SYNC_CONFIG_KEY);
+        if (savedSync) {
+          const parsedSync = JSON.parse(savedSync);
+          syncConfig.scriptUrl = parsedSync.scriptUrl || '';
+          syncConfig.autoSync = parsedSync.autoSync !== undefined ? parsedSync.autoSync : true;
+          syncConfig.lastSyncAt = parsedSync.lastSyncAt || null;
+        }
+
+        if (urlSyncParam && urlSyncParam.startsWith('https://script.google.com/')) {
+          syncConfig.scriptUrl = urlSyncParam;
+          syncConfig.autoSync = true;
+          saveSyncConfigToStorage();
+          // Pulisci URL per estetica
+          window.history.replaceState({}, document.title, window.location.pathname);
+        }
+
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.clients) && parsed.clients.length > 0) {
+            state.minThreshold = typeof parsed.minThreshold === 'number' ? parsed.minThreshold : 2500;
+            state.bottleThreshold = typeof parsed.bottleThreshold === 'number' ? parsed.bottleThreshold : 6000;
+            state.clients = parsed.clients;
+            return;
+          }
+        }
+      } catch (e) {
+        console.error('Errore caricamento localStorage:', e);
+      }
+      state.clients = buildInitialClients(PRELOADED_CLIENTS, state.minThreshold);
+      saveLocal();
+    }
+
+    function saveSyncConfigToStorage() {
+      localStorage.setItem(SYNC_CONFIG_KEY, JSON.stringify({
+        scriptUrl: syncConfig.scriptUrl,
+        autoSync: syncConfig.autoSync,
+        lastSyncAt: syncConfig.lastSyncAt
+      }));
+    }
+
+    // =========================================================================
+    // 3. SINCRONIZZAZIONE BIDIREZIONALE GOOGLE DRIVE / GOOGLE FOGLI
+    // =========================================================================
+    function updateSyncBadgeUI(status) {
+      syncConfig.status = status;
+      const headerBadge = document.getElementById('header-sync-status');
+      const modalBadge = document.getElementById('modal-sync-badge');
+
+      let text = 'Non collegato';
+      let headerCls = 'px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-800/70 text-slate-200';
+      let modalCls = 'text-xs font-bold px-2.5 py-0.5 rounded-full bg-slate-200 text-slate-700';
+
+      if (!syncConfig.scriptUrl) {
+        text = 'Non collegato';
+      } else if (status === 'syncing') {
+        text = 'Sincronizzazione...';
+        headerCls = 'px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-400 text-slate-950 animate-pulse';
+        modalCls = 'text-xs font-bold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900';
+      } else if (status === 'synced') {
+        text = 'Sincronizzato ora';
+        headerCls = 'px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500 text-white';
+        modalCls = 'text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-900';
+      } else if (status === 'error') {
+        text = 'Errore Sync';
+        headerCls = 'px-2 py-0.5 rounded-full text-[11px] font-bold bg-berry-600 text-white';
+        modalCls = 'text-xs font-bold px-2.5 py-0.5 rounded-full bg-berry-100 text-berry-900';
+      } else {
+        text = 'Collegato';
+        headerCls = 'px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-600/90 text-white';
+        modalCls = 'text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-900';
+      }
+
+      if (headerBadge) {
+        headerBadge.textContent = text;
+        headerBadge.className = headerCls;
+      }
+      if (modalBadge) {
+        modalBadge.textContent = text;
+        modalBadge.className = modalCls;
+      }
+    }
+
+    async function pushToGoogleDrive(silent = false) {
+      if (!syncConfig.scriptUrl) {
+        if (!silent) showToast('Inserisci prima l\'URL Web App di Google Apps Script.', 'error');
+        return;
+      }
+
+      updateSyncBadgeUI('syncing');
+
+      try {
+        const enrichedClients = state.clients.map(c => ({
+          ...c,
+          effectiveGiftLabel: getEffectiveGift(c)
+        }));
+
+        const payload = {
+          updatedAt: new Date().toISOString(),
+          minThreshold: state.minThreshold,
+          bottleThreshold: state.bottleThreshold,
+          clients: enrichedClients
+        };
+
+        // Google Apps Script Web App accetta POST text/plain senza blocchi CORS preflight
+        await fetch(syncConfig.scriptUrl, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: {
+            'Content-Type': 'text/plain;charset=utf-8'
+          },
+          body: JSON.stringify(payload)
+        });
+
+        syncConfig.lastSyncAt = new Date().toISOString();
+        saveSyncConfigToStorage();
+        updateSyncBadgeUI('synced');
+        if (!silent) {
+          showToast('Foglio Google Drive aggiornato con successo!', 'success');
+        }
+      } catch (err) {
+        console.error('Errore push Google Drive:', err);
+        updateSyncBadgeUI('error');
+        if (!silent) {
+          showToast('Errore di connessione a Google Drive. Verifica l\'URL.', 'error');
+        }
+      }
+    }
+
+    async function pullFromGoogleDrive(silent = false) {
+      if (!syncConfig.scriptUrl) {
+        if (!silent) showToast('Configura prima l\'URL Google Apps Script.', 'error');
+        return;
+      }
+
+      updateSyncBadgeUI('syncing');
+
+      try {
+        const response = await fetch(syncConfig.scriptUrl, {
+          method: 'GET'
+        });
+        const data = await response.json();
+
+        if (data && Array.isArray(data.clients) && data.clients.length > 0) {
+          state.minThreshold = typeof data.minThreshold === 'number' ? data.minThreshold : state.minThreshold;
+          state.bottleThreshold = typeof data.bottleThreshold === 'number' ? data.bottleThreshold : state.bottleThreshold;
+          state.clients = data.clients;
+          saveLocal();
+          renderList();
+          updateSyncBadgeUI('synced');
+          if (!silent) {
+            showToast('Dati aggiornati scaricati da Google Drive!', 'success');
+          }
+        } else {
+          // Se il foglio su Drive è ancora vuoto, inviamo subito lo stato locale iniziale
+          await pushToGoogleDrive(true);
+          if (!silent) {
+            showToast('Foglio Drive inizializzato con la lista attuale!', 'success');
+          }
+        }
+      } catch (err) {
+        console.error('Errore pull Google Drive:', err);
+        updateSyncBadgeUI('error');
+        if (!silent) {
+          showToast('Impossibile scaricare da Google Drive. Controlla i permessi ("Chiunque").', 'error');
+        }
+      }
+    }
+
+    function openSyncModal() {
+      document.getElementById('apps-script-url').value = syncConfig.scriptUrl || '';
+      document.getElementById('auto-sync-checkbox').checked = syncConfig.autoSync;
+      updateMagicLinkDisplay();
+      updateSyncBadgeUI(syncConfig.scriptUrl ? syncConfig.status : 'disconnected');
+      const modal = document.getElementById('sync-drive-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeSyncModal() {
+      const modal = document.getElementById('sync-drive-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function saveSyncConfig() {
+      const urlVal = document.getElementById('apps-script-url').value.trim();
+      const autoVal = document.getElementById('auto-sync-checkbox').checked;
+
+      if (urlVal && !urlVal.startsWith('https://script.google.com/')) {
+        showToast('L\'URL deve iniziare con https://script.google.com/...', 'error');
+        return;
+      }
+
+      syncConfig.scriptUrl = urlVal;
+      syncConfig.autoSync = autoVal;
+      saveSyncConfigToStorage();
+      updateMagicLinkDisplay();
+
+      if (syncConfig.scriptUrl) {
+        showToast('Collegamento salvato! Sincronizzazione in corso...', 'success');
+        pushToGoogleDrive(false);
+      } else {
+        updateSyncBadgeUI('disconnected');
+        showToast('Sincronizzazione Google Drive disattivata.', 'info');
+      }
+    }
+
+    function manualPullFromDrive() {
+      const urlVal = document.getElementById('apps-script-url').value.trim();
+      if (urlVal) {
+        syncConfig.scriptUrl = urlVal;
+        saveSyncConfigToStorage();
+      }
+      pullFromGoogleDrive(false);
+    }
+
+    function manualPushToDrive() {
+      const urlVal = document.getElementById('apps-script-url').value.trim();
+      if (urlVal) {
+        syncConfig.scriptUrl = urlVal;
+        saveSyncConfigToStorage();
+      }
+      pushToGoogleDrive(false);
+    }
+
+    function updateMagicLinkDisplay() {
+      const box = document.getElementById('magic-link-box');
+      const input = document.getElementById('magic-link-input');
+      if (syncConfig.scriptUrl && window.location.protocol.startsWith('http')) {
+        const baseUrl = window.location.origin + window.location.pathname;
+        input.value = `${baseUrl}?sync=${encodeURIComponent(syncConfig.scriptUrl)}`;
+        box.classList.remove('hidden');
+      } else {
+        box.classList.add('hidden');
+      }
+    }
+
+    function copyMagicLink() {
+      const input = document.getElementById('magic-link-input');
+      input.select();
+      document.execCommand('copy');
+      showToast('Link rapido copiato! Incollalo su WhatsApp per aprirlo dal cellulare.', 'success');
+    }
+
+    function copyAppsScriptCode() {
+      const codeText = document.getElementById('apps-script-code-block').textContent;
+      const tempArea = document.createElement('textarea');
+      tempArea.value = codeText;
+      document.body.appendChild(tempArea);
+      tempArea.select();
+      document.execCommand('copy');
+      document.body.removeChild(tempArea);
+      showToast('Codice Google Apps Script copiato negli appunti!', 'success');
+    }
+
+    // =========================================================================
+    // 4. AGGIORNAMENTO DASHBOARD E RENDERING LISTA CLIENTI
+    // =========================================================================
+    function syncThresholdInputs() {
+      document.getElementById('min-threshold-input').value = state.minThreshold;
+      document.getElementById('bottle-threshold-input').value = state.bottleThreshold;
+      document.getElementById('header-min-label').textContent = state.minThreshold.toLocaleString('it-IT') + ' €';
+      document.getElementById('header-bottle-label').textContent = state.bottleThreshold.toLocaleString('it-IT') + ' €';
+    }
+
+    function updateDashboard() {
+      const selectedClients = state.clients.filter(c => c.selected);
+      const totalGifts = selectedClients.length;
+
+      let pandoroConBottigliaCount = 0;
+      let pandoroSempliceCount = 0;
+      let altroCount = 0;
+      let extraBelowMinCount = 0;
+      let withExtraGiftCount = 0;
+
+      selectedClients.forEach(c => {
+        const gift = getEffectiveGift(c);
+        if (gift === 'PANDORO CON BOTTIGLIA') {
+          pandoroConBottigliaCount++;
+        } else if (gift === 'PANDORO') {
+          pandoroSempliceCount++;
+        } else {
+          altroCount++;
+        }
+
+        if (c.revenue <= state.minThreshold) {
+          extraBelowMinCount++;
+        }
+        if (c.hasExtraGift) {
+          withExtraGiftCount++;
+        }
+      });
+
+      const deliveredCount = selectedClients.filter(c => c.delivered).length;
+      const pendingCount = totalGifts - deliveredCount;
+
+      // Card 1: Totale Omaggi + Clienti con Omaggio Extra
+      document.getElementById('stat-total-gifts').textContent = totalGifts;
+      document.getElementById('stat-total-clients').textContent = `su ${state.clients.length} clienti`;
+      const extraParts = [];
+      if (withExtraGiftCount > 0) extraParts.push(`${withExtraGiftCount} con omaggio extra`);
+      if (extraBelowMinCount > 0) extraParts.push(`${extraBelowMinCount} aggiunti extra soglia`);
+      document.getElementById('stat-extra-info').textContent = extraParts.length > 0
+        ? extraParts.join(' • ')
+        : `Fatturato > ${state.minThreshold.toLocaleString('it-IT')} €`;
+
+      // Card 2: Confezioni "PANDORO CON BOTTIGLIA"
+      document.getElementById('stat-pandoro-bottiglia').textContent = pandoroConBottigliaCount;
+      document.getElementById('stat-pb-sub').textContent = `Confezione unica > ${state.bottleThreshold.toLocaleString('it-IT')} €`;
+
+      // Card 3: Confezioni "PANDORO" (Articolo distinto, NON sommato!)
+      document.getElementById('stat-pandoro-solo').textContent = pandoroSempliceCount;
+      document.getElementById('stat-p-sub').textContent = altroCount > 0
+        ? `Confezione singola (+ ${altroCount} altro)`
+        : `Confezione singola ≤ ${state.bottleThreshold.toLocaleString('it-IT')} €`;
+
+      // Card 4: Consegne
+      document.getElementById('stat-delivered').textContent = deliveredCount;
+      document.getElementById('stat-delivered-of').textContent = `/ ${totalGifts}`;
+      const pct = totalGifts > 0 ? Math.round((deliveredCount / totalGifts) * 100) : 0;
+      document.getElementById('stat-delivered-pct').textContent = `${pct}%`;
+      document.getElementById('delivery-progress-bar').style.width = `${pct}%`;
+
+      // Aggiorna contatori sulle Tab
+      document.getElementById('count-omaggi').textContent = totalGifts;
+      document.getElementById('count-pending').textContent = pendingCount;
+      document.getElementById('count-delivered').textContent = deliveredCount;
+      document.getElementById('count-all').textContent = state.clients.length;
+    }
+
+    function renderList() {
+      syncThresholdInputs();
+      updateDashboard();
+
+      const container = document.getElementById('clients-list');
+      const emptyState = document.getElementById('empty-state');
+      const q = state.searchQuery.trim().toLowerCase();
+
+      const filtered = state.clients.filter(c => {
+        if (q) {
+          const matchName = c.name.toLowerCase().includes(q);
+          const matchNote = (c.note || '').toLowerCase().includes(q);
+          const matchExtra = (c.extraGiftNote || '').toLowerCase().includes(q);
+          if (!matchName && !matchNote && !matchExtra) return false;
+        }
+        if (state.activeTab === 'omaggi') return c.selected;
+        if (state.activeTab === 'pending') return c.selected && !c.delivered;
+        if (state.activeTab === 'delivered') return c.selected && c.delivered;
+        return true; // 'all'
+      });
+
+      if (filtered.length === 0) {
+        container.innerHTML = '';
+        emptyState.classList.remove('hidden');
+        return;
+      }
+
+      emptyState.classList.add('hidden');
+
+      const cardsHtml = filtered.map(client => {
+        const effectiveGift = getEffectiveGift(client);
+        const isManualGift = client.giftType && client.giftType !== 'AUTO';
+        const isBelowMinThreshold = client.revenue <= state.minThreshold;
+        const isExtraIncluded = client.selected && isBelowMinThreshold;
+        const hasExtra = Boolean(client.hasExtraGift);
+
+        // Stile bordo/sfondo card
+        let cardBorderBg = 'bg-white/95 backdrop-blur-2xs border-slate-200/90 opacity-95 hover:opacity-100';
+        if (client.selected && client.delivered) {
+          cardBorderBg = 'bg-pine-50/90 backdrop-blur-2xs border-pine-300';
+        } else if (client.selected) {
+          cardBorderBg = 'bg-white/95 backdrop-blur-2xs border-wurth-700/35 shadow-xs';
+        }
+
+        // Badge fascia fatturato
+        let tierBadge = '';
+        if (client.isCustomAdded) {
+          tierBadge = `<span class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-purple-100 text-purple-800">Nuovo / Extra</span>`;
+        } else if (client.revenue > state.bottleThreshold) {
+          tierBadge = `<span class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-wurth-100 text-wurth-800">&gt; ${state.bottleThreshold.toLocaleString('it-IT')} €</span>`;
+        } else if (client.revenue > state.minThreshold) {
+          tierBadge = `<span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-pine-100 text-pine-900">${state.minThreshold.toLocaleString('it-IT')} - ${state.bottleThreshold.toLocaleString('it-IT')} €</span>`;
+        } else {
+          tierBadge = `<span class="px-2 py-0.5 rounded-md text-[11px] font-medium bg-slate-100 text-slate-500">≤ ${state.minThreshold.toLocaleString('it-IT')} €</span>`;
+        }
+
+        const extraTag = (isExtraIncluded && !client.isCustomAdded)
+          ? `<span class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-amber-100 text-amber-900 border border-amber-300">Extra soglia</span>`
+          : '';
+        const manualTag = (client.selected && isManualGift)
+          ? `<span class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-indigo-100 text-indigo-800 border border-indigo-200">Modificato</span>`
+          : '';
+
+        // Badge confezione principale + eventuale badge Omaggio Extra
+        let giftBadgeHtml = '';
+        if (effectiveGift === 'PANDORO CON BOTTIGLIA') {
+          giftBadgeHtml = `<span class="px-3 py-1 rounded-xl text-xs font-extrabold bg-wurth-100 text-wurth-800 border border-wurth-300 whitespace-nowrap">🍾 PANDORO CON BOTTIGLIA</span>`;
+        } else if (effectiveGift === 'PANDORO') {
+          giftBadgeHtml = `<span class="px-3 py-1 rounded-xl text-xs font-extrabold bg-pine-100 text-pine-900 border border-pine-300 whitespace-nowrap">🍰 PANDORO</span>`;
+        } else {
+          giftBadgeHtml = `<span class="px-3 py-1 rounded-xl text-xs font-extrabold bg-indigo-100 text-indigo-900 border border-indigo-300 whitespace-nowrap">🎁 ALTRO / PERSONALIZZATO</span>`;
+        }
+
+        const extraGiftSummaryBadge = (client.selected && hasExtra)
+          ? `<span class="px-2.5 py-1 rounded-xl text-xs font-bold bg-amber-100 text-amber-950 border border-amber-300 max-w-full truncate">
+               🎁 + Extra${client.extraGiftNote && client.extraGiftNote.trim() ? ': ' + escapeHtml(client.extraGiftNote.trim()) : ''}
+             </span>`
+          : '';
+
+        const autoDefaultText = client.revenue > state.bottleThreshold ? 'PANDORO CON BOTTIGLIA' : 'PANDORO';
+
+        const controlsSection = client.selected ? `
+          <div class="mt-3 pt-3 border-t border-slate-200/80 space-y-2.5">
+            <!-- Riga 1: Selettore Confezione Base, Note Consegna e Pulsante Consegnato -->
+            <div class="grid grid-cols-1 md:grid-cols-12 gap-2.5 items-center">
+              <!-- Selettore Confezione Omaggio Modificabile -->
+              <div class="md:col-span-5 flex items-center gap-2">
+                <label class="text-xs font-bold text-slate-500 shrink-0">Confezione:</label>
+                <select
+                  onchange="changeClientGift('${client.id}', this.value)"
+                  aria-label="Scegli confezione omaggio per ${escapeHtml(client.name)}"
+                  class="w-full px-3 py-2 rounded-xl text-xs sm:text-sm font-bold border transition cursor-pointer focus:outline-none focus:ring-2 focus:ring-wurth-700 ${
+                    effectiveGift === 'PANDORO CON BOTTIGLIA'
+                      ? 'bg-wurth-50 border-wurth-300 text-wurth-900'
+                      : effectiveGift === 'ALTRO / PERSONALIZZATO'
+                      ? 'bg-indigo-50 border-indigo-300 text-indigo-950'
+                      : 'bg-pine-50 border-pine-300 text-pine-950'
+                  }"
+                >
+                  <option value="AUTO" ${client.giftType === 'AUTO' ? 'selected' : ''}>Auto (${autoDefaultText})</option>
+                  <option value="PANDORO CON BOTTIGLIA" ${client.giftType === 'PANDORO CON BOTTIGLIA' ? 'selected' : ''}>🍾 PANDORO CON BOTTIGLIA</option>
+                  <option value="PANDORO" ${client.giftType === 'PANDORO' ? 'selected' : ''}>🍰 PANDORO</option>
+                  <option value="ALTRO / PERSONALIZZATO" ${client.giftType === 'ALTRO / PERSONALIZZATO' ? 'selected' : ''}>🎁 ALTRO / PERSONALIZZATO</option>
+                </select>
+              </div>
+
+              <!-- Campo Note Consegna -->
+              <div class="md:col-span-4 relative">
+                <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-slate-400 text-xs pointer-events-none">📝</span>
+                <input
+                  type="text"
+                  value="${escapeHtml(client.note || '')}"
+                  oninput="updateClientNote('${client.id}', this.value)"
+                  placeholder="Note consegna (indirizzo, orari...)"
+                  class="w-full pl-8 pr-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-wurth-700 transition"
+                />
+              </div>
+
+              <!-- Pulsante Consegnato + Rimuovi -->
+              <div class="md:col-span-3 flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onclick="toggleClientDelivered('${client.id}')"
+                  class="flex-1 py-2 px-3 rounded-xl font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 transition select-none shadow-2xs ${
+                    client.delivered
+                      ? 'bg-pine-700 hover:bg-pine-800 text-white'
+                      : 'bg-amber-50 hover:bg-amber-100 text-amber-950 border-2 border-amber-300'
+                  }"
+                >
+                  <span>${client.delivered ? '✅' : '⬜'}</span>
+                  <span>${client.delivered ? 'Consegnato' : 'Consegna'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onclick="toggleClientSelection('${client.id}')"
+                  title="Rimuovi dall'elenco omaggi"
+                  class="p-2 rounded-xl text-slate-400 hover:text-wurth-700 hover:bg-wurth-50 border border-transparent hover:border-wurth-200 transition shrink-0"
+                >
+                  <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                </button>
+              </div>
+            </div>
+
+            <!-- Riga 2: Flag Aggiungi Omaggio Extra + Campo Nota Dedicato Espandibile -->
+            <div class="rounded-xl p-2.5 border transition-colors ${hasExtra ? 'bg-amber-50/80 border-amber-300' : 'bg-slate-50/80 border-slate-200/70'}">
+              <label class="flex items-center gap-2.5 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  ${hasExtra ? 'checked' : ''}
+                  onchange="toggleClientExtraGift('${client.id}')"
+                  class="w-4 h-4 sm:w-5 sm:h-5 rounded border-slate-300 text-wurth-700 focus:ring-wurth-700 cursor-pointer accent-wurth-700"
+                />
+                <span class="text-xs sm:text-sm font-bold ${hasExtra ? 'text-amber-950' : 'text-slate-700'}">
+                  🎁 Aggiungi Omaggio Extra <span class="font-normal text-slate-500">(oltre all'omaggio base)</span>
+                </span>
+              </label>
+
+              ${hasExtra ? `
+                <div class="mt-2 pl-0 sm:pl-7">
+                  <input
+                    id="extra-note-input-${client.id}"
+                    type="text"
+                    value="${escapeHtml(client.extraGiftNote || '')}"
+                    oninput="updateClientExtraGiftNote('${client.id}', this.value)"
+                    placeholder="Scrivi omaggio extra consegnato (es. Calendario Würth, Utensile, Cesto, Gadget...)"
+                    class="w-full px-3.5 py-2 rounded-xl bg-white border border-amber-300 text-xs sm:text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-500 shadow-2xs"
+                  />
+                </div>
+              ` : ''}
+            </div>
+          </div>
+        ` : `
+          <div class="mt-2.5 pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+            <span>Escluso (fatturato ≤ ${state.minThreshold.toLocaleString('it-IT')} €)</span>
+            <div class="flex items-center gap-1.5">
+              <button
+                type="button"
+                onclick="includeClientWithGift('${client.id}', 'PANDORO')"
+                class="px-2.5 py-1.5 rounded-lg bg-pine-50 hover:bg-pine-100 text-pine-900 font-bold border border-pine-200 transition"
+              >
+                + PANDORO
+              </button>
+              <button
+                type="button"
+                onclick="includeClientWithGift('${client.id}', 'PANDORO CON BOTTIGLIA')"
+                class="px-2.5 py-1.5 rounded-lg bg-wurth-50 hover:bg-wurth-100 text-wurth-800 font-bold border border-wurth-200 transition"
+              >
+                + PANDORO CON BOTTIGLIA
+              </button>
+            </div>
+          </div>
+        `;
+
+        return `
+          <article class="rounded-2xl p-3.5 sm:p-4 border transition-all ${cardBorderBg}">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+              <!-- Checkbox Inclusione Omaggio + Dati Cliente -->
+              <label class="flex items-start sm:items-center gap-3 cursor-pointer flex-1 min-w-0 select-none">
+                <input
+                  type="checkbox"
+                  ${client.selected ? 'checked' : ''}
+                  onchange="toggleClientSelection('${client.id}')"
+                  class="mt-1 sm:mt-0 w-6 h-6 rounded-lg border-slate-300 text-wurth-700 focus:ring-wurth-700 cursor-pointer shrink-0 accent-wurth-700"
+                />
+                <div class="min-w-0 flex-1">
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <h2 class="font-bold text-sm sm:text-base text-slate-900 break-words ${client.selected && client.delivered ? 'line-through text-slate-500' : ''}">
+                      ${escapeHtml(client.name)}
+                    </h2>
+                    ${tierBadge}
+                    ${extraTag}
+                    ${manualTag}
+                  </div>
+                  <p class="text-xs sm:text-sm text-slate-500 mt-0.5 font-medium">
+                    Fatturato 2026: <strong class="text-slate-800">${formatEuro(client.revenue)}</strong>
+                  </p>
+                </div>
+              </label>
+
+              <!-- Badge Confezione + Eventuale Badge Extra a destra -->
+              ${client.selected ? `
+                <div class="flex flex-wrap items-center gap-1.5 shrink-0 self-start sm:self-center max-w-full">
+                  ${giftBadgeHtml}
+                  ${extraGiftSummaryBadge}
+                </div>
+              ` : ''}
+            </div>
+
+            ${controlsSection}
+          </article>
+        `;
+      }).join('');
+
+      container.innerHTML = cardsHtml;
+    }
+
+    // =========================================================================
+    // 5. MODALE AGGIUNGI CLIENTE EXTRA (DA LISTA CLIENTI O NUOVO MANUALE)
+    // =========================================================================
+    function openAddClientModal(defaultTab = 'existing') {
+      document.getElementById('extra-search-input').value = '';
+      document.getElementById('new-client-name').value = '';
+      document.getElementById('new-client-revenue').value = '0';
+      document.getElementById('new-client-gift').value = 'PANDORO';
+      document.getElementById('new-client-note').value = '';
+
+      switchExtraTab(defaultTab);
+      const modal = document.getElementById('add-client-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeAddClientModal() {
+      const modal = document.getElementById('add-client-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function switchExtraTab(tab) {
+      const btnExisting = document.getElementById('extra-tab-existing');
+      const btnManual = document.getElementById('extra-tab-manual');
+      const panelExisting = document.getElementById('extra-panel-existing');
+      const panelManual = document.getElementById('extra-panel-manual');
+
+      if (tab === 'existing') {
+        btnExisting.className = 'py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold transition bg-white text-pine-900 shadow-xs';
+        btnManual.className = 'py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold transition text-slate-600 hover:text-slate-900';
+        panelExisting.classList.remove('hidden');
+        panelManual.classList.add('hidden');
+        renderExistingExcludedList();
+        setTimeout(() => document.getElementById('extra-search-input').focus(), 50);
+      } else {
+        btnManual.className = 'py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold transition bg-white text-pine-900 shadow-xs';
+        btnExisting.className = 'py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold transition text-slate-600 hover:text-slate-900';
+        panelManual.classList.remove('hidden');
+        panelExisting.classList.add('hidden');
+        setTimeout(() => document.getElementById('new-client-name').focus(), 50);
+      }
+    }
+
+    function renderExistingExcludedList() {
+      const listContainer = document.getElementById('extra-existing-list');
+      const q = document.getElementById('extra-search-input').value.trim().toLowerCase();
+
+      const excludedClients = state.clients.filter(c => {
+        if (c.selected) return false;
+        if (q && !c.name.toLowerCase().includes(q)) return false;
+        return true;
+      });
+
+      if (excludedClients.length === 0) {
+        listContainer.innerHTML = `
+          <div class="p-6 text-center bg-slate-50 rounded-xl border border-slate-200/70 text-xs sm:text-sm text-slate-500">
+            Nessun cliente escluso trovato con questo filtro. Usa la scheda <strong>"Nuovo Cliente Manuale"</strong> per inserirne uno nuovo!
+          </div>
+        `;
+        return;
+      }
+
+      listContainer.innerHTML = excludedClients.map(c => `
+        <div class="p-3 rounded-xl border border-slate-200 bg-slate-50/60 hover:bg-white transition flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          <div class="min-w-0">
+            <div class="font-bold text-xs sm:text-sm text-slate-900 truncate">${escapeHtml(c.name)}</div>
+            <div class="text-xs text-slate-500">Fatturato 2026: <strong class="text-slate-700">${formatEuro(c.revenue)}</strong></div>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onclick="addExistingClientExtra('${c.id}', 'PANDORO')"
+              class="px-2.5 py-1.5 rounded-lg bg-pine-800 hover:bg-pine-900 text-white text-xs font-bold transition"
+            >
+              + PANDORO
+            </button>
+            <button
+              type="button"
+              onclick="addExistingClientExtra('${c.id}', 'PANDORO CON BOTTIGLIA')"
+              class="px-2.5 py-1.5 rounded-lg bg-berry-800 hover:bg-berry-900 text-white text-xs font-bold transition"
+            >
+              + CON BOTTIGLIA
+            </button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function addExistingClientExtra(clientId, chosenGift) {
+      const client = state.clients.find(c => c.id === clientId);
+      if (!client) return;
+      client.selected = true;
+      client.manualSelection = true;
+      client.giftType = chosenGift;
+      commitChanges(true);
+      renderExistingExcludedList();
+      renderList();
+      showToast(`Aggiunto "${client.name}" (${chosenGift})!`, 'success');
+    }
+
+    // Submit Scheda B: Nuovo Cliente Manuale
+    document.getElementById('extra-panel-manual').addEventListener('submit', function(e) {
+      e.preventDefault();
+      const name = document.getElementById('new-client-name').value.trim();
+      const revenue = parseFloat(document.getElementById('new-client-revenue').value) || 0;
+      const chosenGift = document.getElementById('new-client-gift').value;
+      const note = document.getElementById('new-client-note').value.trim();
+
+      if (!name) return;
+
+      const newClient = {
+        id: 'extra_' + Date.now() + '_' + Math.random().toString(36).substring(2, 5),
+        name: name.toUpperCase(),
+        revenue: revenue,
+        selected: true,
+        manualSelection: true,
+        giftType: chosenGift,
+        hasExtraGift: false,
+        extraGiftNote: '',
+        delivered: false,
+        note: note,
+        isCustomAdded: true
+      };
+
+      state.clients.unshift(newClient);
+      commitChanges(true);
+      closeAddClientModal();
+      setTab('omaggi');
+      showToast(`Nuovo cliente "${newClient.name}" (${chosenGift}) aggiunto!`, 'success');
+    });
+
+    // =========================================================================
+    // 6. AZIONI INTERATTIVE SULLA LISTA
+    // =========================================================================
+    function toggleClientSelection(id) {
+      const client = state.clients.find(c => c.id === id);
+      if (!client) return;
+      client.selected = !client.selected;
+      client.manualSelection = true;
+      if (!client.selected) {
+        client.delivered = false;
+      }
+      commitChanges(true);
+      renderList();
+      showToast(
+        client.selected ? `Incluso negli omaggi: ${client.name}` : `Rimosso dagli omaggi: ${client.name}`,
+        client.selected ? 'success' : 'info'
+      );
+    }
+
+    function includeClientWithGift(id, chosenGift) {
+      const client = state.clients.find(c => c.id === id);
+      if (!client) return;
+      client.selected = true;
+      client.manualSelection = true;
+      client.giftType = chosenGift;
+      commitChanges(true);
+      renderList();
+      showToast(`Incluso "${client.name}" con ${chosenGift}!`, 'success');
+    }
+
+    function changeClientGift(id, newGiftValue) {
+      const client = state.clients.find(c => c.id === id);
+      if (!client) return;
+      client.giftType = newGiftValue;
+      commitChanges(true);
+      renderList();
+      showToast(`Confezione aggiornata per ${client.name}`, 'success');
+    }
+
+    function toggleClientExtraGift(id) {
+      const client = state.clients.find(c => c.id === id);
+      if (!client) return;
+      client.hasExtraGift = !client.hasExtraGift;
+      commitChanges(true);
+      renderList();
+      if (client.hasExtraGift) {
+        setTimeout(() => {
+          const inp = document.getElementById(`extra-note-input-${id}`);
+          if (inp) inp.focus();
+        }, 40);
+      }
+    }
+
+    let extraNoteSyncTimer = null;
+    function updateClientExtraGiftNote(id, text) {
+      const client = state.clients.find(c => c.id === id);
+      if (!client) return;
+      client.extraGiftNote = text;
+      saveLocal();
+      // Aggiorna in tempo reale il badge riepilogativo in alto sulla scheda senza perdere il focus
+      const article = document.getElementById(`extra-note-input-${id}`)?.closest('article');
+      if (article) {
+        const badge = article.querySelector('.bg-amber-100.text-amber-950.border-amber-300');
+        if (badge) {
+          const trimmed = text.trim();
+          badge.textContent = `🎁 + Extra${trimmed ? ': ' + trimmed : ''}`;
+        }
+      }
+      if (syncConfig.scriptUrl && syncConfig.autoSync) {
+        clearTimeout(extraNoteSyncTimer);
+        extraNoteSyncTimer = setTimeout(() => {
+          commitChanges(true);
+        }, 1200);
+      }
+    }
+
+    let noteSyncTimer = null;
+    function updateClientNote(id, text) {
+      const client = state.clients.find(c => c.id === id);
+      if (!client) return;
+      client.note = text;
+      saveLocal();
+      if (syncConfig.scriptUrl && syncConfig.autoSync) {
+        clearTimeout(noteSyncTimer);
+        noteSyncTimer = setTimeout(() => {
+          commitChanges(true);
+        }, 1200);
+      }
+    }
+
+    function toggleClientDelivered(id) {
+      const client = state.clients.find(c => c.id === id);
+      if (!client) return;
+      client.delivered = !client.delivered;
+      commitChanges(true);
+      renderList();
+      if (client.delivered) {
+        showToast(`Consegnato a ${client.name}!`, 'success');
+      }
+    }
+
+    function setTab(tabName) {
+      state.activeTab = tabName;
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.classList.remove('bg-wurth-700', 'text-white', 'shadow-xs', 'font-bold');
+        btn.classList.add('bg-slate-100', 'text-slate-600', 'hover:bg-slate-200', 'font-semibold');
+      });
+      const activeBtn = document.getElementById(`tab-${tabName}`);
+      if (activeBtn) {
+        activeBtn.classList.remove('bg-slate-100', 'text-slate-600', 'hover:bg-slate-200', 'font-semibold');
+        activeBtn.classList.add('bg-wurth-700', 'text-white', 'shadow-xs', 'font-bold');
+      }
+      renderList();
+    }
+
+    function clearSearch() {
+      const input = document.getElementById('search-input');
+      input.value = '';
+      state.searchQuery = '';
+      document.getElementById('clear-search-btn').classList.add('hidden');
+      renderList();
+    }
+
+    function applyNewThresholds() {
+      const minVal = parseFloat(document.getElementById('min-threshold-input').value);
+      const bottleVal = parseFloat(document.getElementById('bottle-threshold-input').value);
+
+      if (isNaN(minVal) || minVal < 0 || isNaN(bottleVal) || bottleVal < 0) {
+        showToast('Inserisci importi validi per le soglie.', 'error');
+        return;
+      }
+
+      state.minThreshold = minVal;
+      state.bottleThreshold = bottleVal;
+
+      state.clients.forEach(c => {
+        if (!c.manualSelection && !c.isCustomAdded) {
+          c.selected = c.revenue > state.minThreshold;
+          if (!c.selected) c.delivered = false;
+        }
+      });
+
+      commitChanges(true);
+      renderList();
+      showToast(`Soglie aggiornate: Omaggio > ${minVal.toLocaleString('it-IT')} €, Con Bottiglia > ${bottleVal.toLocaleString('it-IT')} €`, 'success');
+    }
+
+    // =========================================================================
+    // 7. IMPORT / EXPORT EXCEL E RESET
+    // =========================================================================
+    function exportToExcel() {
+      try {
+        const selectedClients = state.clients.filter(c => c.selected);
+        if (selectedClients.length === 0) {
+          showToast('Nessun cliente selezionato per gli omaggi da esportare.', 'error');
+          return;
+        }
+
+        const rows = selectedClients.map(c => {
+          const eff = getEffectiveGift(c);
+          return {
+            'Ragione Sociale': c.name,
+            'Fatturato 2026 (€)': c.revenue,
+            'Confezione Omaggio': eff,
+            'Omaggio Extra': c.hasExtraGift ? 'SÌ' : 'NO',
+            'Dettaglio Omaggio Extra': c.hasExtraGift ? (c.extraGiftNote || '') : '',
+            'Origine': c.isCustomAdded ? 'Nuovo Extra' : (c.revenue <= state.minThreshold ? 'Extra Soglia' : 'Soglia Fatturato'),
+            'Stato Consegna': c.delivered ? 'CONSEGNATO' : 'DA CONSEGNARE',
+            'Note Consegna': c.note || ''
+          };
+        });
+
+        const ws = XLSX.utils.json_to_sheet(rows);
+        ws['!cols'] = [
+          { wch: 36 },
+          { wch: 18 },
+          { wch: 24 },
+          { wch: 14 },
+          { wch: 30 },
+          { wch: 18 },
+          { wch: 16 },
+          { wch: 35 }
+        ];
+
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, 'Omaggi_Natale_2026');
+
+        const today = new Date().toISOString().slice(0, 10);
+        XLSX.writeFile(wb, `Lista_Omaggi_Natale_2026_${today}.xlsx`);
+        showToast(`Esportate ${selectedClients.length} confezioni omaggio in Excel!`, 'success');
+      } catch (err) {
+        console.error(err);
+        showToast('Errore durante la creazione del file Excel.', 'error');
+      }
+    }
+
+    function handleFileUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        try {
+          const data = new Uint8Array(e.target.result);
+          const workbook = XLSX.read(data, { type: 'array' });
+          const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+          const rows = XLSX.utils.sheet_to_json(firstSheet, { defval: '' });
+
+          if (!rows || rows.length === 0) {
+            showToast('Il foglio Excel è vuoto.', 'error');
+            return;
+          }
+
+          const keys = Object.keys(rows[0]);
+          const nameKey = keys.find(k => /ragione|cliente|nome|azienda|denominazione/i.test(k)) || keys[0];
+          const revKey = keys.find(k => /fatturato|totale|importo|valore|vendite/i.test(k)) || keys[1];
+          const noteKey = keys.find(k => /note|indirizzo/i.test(k));
+
+          const parsedList = [];
+          rows.forEach((row, idx) => {
+            const name = String(row[nameKey] || '').trim();
+            if (!name || /^totale(\s+generale)?$/i.test(name)) return;
+
+            let rawRev = row[revKey];
+            let revenue = 0;
+            if (typeof rawRev === 'number') {
+              revenue = rawRev;
+            } else if (typeof rawRev === 'string') {
+              let cleaned = rawRev.replace(/[€\s]/g, '');
+              if (cleaned.includes(',') && cleaned.includes('.')) {
+                cleaned = cleaned.replace(/\./g, '').replace(',', '.');
+              } else if (cleaned.includes(',')) {
+                cleaned = cleaned.replace(',', '.');
+              }
+              revenue = parseFloat(cleaned) || 0;
+            }
+
+            parsedList.push({
+              id: 'imp_' + idx + '_' + Math.random().toString(36).substring(2, 6),
+              name: name,
+              revenue: revenue,
+              selected: revenue > state.minThreshold,
+              manualSelection: false,
+              giftType: 'AUTO',
+              hasExtraGift: false,
+              extraGiftNote: '',
+              delivered: false,
+              note: noteKey ? String(row[noteKey] || '').trim() : '',
+              isCustomAdded: false
+            });
+          });
+
+          if (parsedList.length === 0) {
+            showToast('Nessun cliente valido trovato nel file.', 'error');
+            return;
+          }
+
+          state.clients = parsedList;
+          commitChanges(true);
+          setTab('omaggi');
+          showToast(`Importati ${parsedList.length} clienti dal foglio Excel!`, 'success');
+        } catch (err) {
+          console.error(err);
+          showToast('Errore nella lettura del file Excel/CSV.', 'error');
+        }
+      };
+      reader.readAsArrayBuffer(file);
+      event.target.value = '';
+    }
+
+    function confirmReset2026() {
+      openConfirmModal(
+        'Ripristinare i dati iniziali 2026?',
+        'Verranno ricaricati gli 83 clienti originali del file Excel con soglia omaggio > 2.500 € (20 clienti: 10 PANDORO CON BOTTIGLIA e 10 PANDORO).',
+        () => {
+          state.minThreshold = 2500;
+          state.bottleThreshold = 6000;
+          state.clients = buildInitialClients(PRELOADED_CLIENTS, 2500);
+          commitChanges(true);
+          setTab('omaggi');
+          showToast('Dati 2026 ripristinati con successo.', 'success');
+        }
+      );
+    }
+
+    // =========================================================================
+    // 8. UTILITY UI (MODALI, TOAST, ESCAPE HTML)
+    // =========================================================================
+    function escapeHtml(str) {
+      const div = document.createElement('div');
+      div.textContent = str;
+      return div.innerHTML;
+    }
+
+    let confirmCallback = null;
+    function openConfirmModal(title, message, onOk) {
+      document.getElementById('confirm-title').textContent = title;
+      document.getElementById('confirm-message').textContent = message;
+      confirmCallback = onOk;
+      const modal = document.getElementById('confirm-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeConfirmModal() {
+      const modal = document.getElementById('confirm-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      confirmCallback = null;
+    }
+
+    document.getElementById('confirm-cancel-btn').addEventListener('click', closeConfirmModal);
+    document.getElementById('confirm-ok-btn').addEventListener('click', () => {
+      if (typeof confirmCallback === 'function') confirmCallback();
+      closeConfirmModal();
+    });
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      let style = 'bg-slate-900 text-white border-slate-700';
+      let icon = 'ℹ️';
+      if (type === 'success') {
+        style = 'bg-pine-900 text-white border-pine-700';
+        icon = '✅';
+      } else if (type === 'error') {
+        style = 'bg-berry-900 text-white border-berry-700';
+        icon = '⚠️';
+      }
+      el.className = `toast-anim pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-lg border text-xs sm:text-sm font-medium ${style}`;
+      el.innerHTML = `<span>${icon}</span><span class="flex-1">${escapeHtml(message)}</span>`;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.25s ease';
+        setTimeout(() => el.remove(), 250);
+      }, 3200);
+    }
+
+    // =========================================================================
+    // 9. EVENT LISTENERS E AVVIO
+    // =========================================================================
+    document.getElementById('search-input').addEventListener('input', (e) => {
+      state.searchQuery = e.target.value;
+      const clearBtn = document.getElementById('clear-search-btn');
+      if (state.searchQuery.length > 0) {
+        clearBtn.classList.remove('hidden');
+      } else {
+        clearBtn.classList.add('hidden');
+      }
+      renderList();
+    });
+
+    window.addEventListener('DOMContentLoaded', () => {
+      loadLocal();
+      renderList();
+      if (syncConfig.scriptUrl) {
+        updateSyncBadgeUI('connected');
+        // All'apertura sincronizza automaticamente scaricando l'ultimo stato dal Google Sheet
+        pullFromGoogleDrive(true);
+      } else {
+        updateSyncBadgeUI('disconnected');
+      }
+    });
+  </script>
+</body>
+</html>
