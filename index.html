@@ -1473,6 +1473,10 @@ function doPost(e) {
       document.getElementById('stat-p-sub').textContent = altroPending > 0
         ? `su ${pandoroSempliceTotal} totali (+ ${altroPending} altro da cons.)`
         : `su ${pandoroSempliceTotal} totali (≤ ${state.bottleThreshold.toLocaleString('it-IT')} €)`;
+
+      // Card 4: Consegne Completate
+      document.getElementById('stat-delivered').textContent = deliveredCount;
+      document.getElementById('stat-delivered-of').textContent = `/ ${totalGifts}`;
       const pct = totalGifts > 0 ? Math.round((deliveredCount / totalGifts) * 100) : 0;
       document.getElementById('stat-delivered-pct').textContent = `${pct}%`;
       document.getElementById('delivery-progress-bar').style.width = `${pct}%`;
