@@ -581,7 +581,7 @@ function doPost(e) {
         tabindex="0"
         onclick="openSummaryModal('bottle')"
         onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openSummaryModal('bottle');}"
-        title="Tocca per vedere la lista PANDORO CON BOTTIGLIA a righe"
+        title="Tocca per vedere la lista PANDORO CON BOTTIGLIA da consegnare"
         class="bg-white/95 backdrop-blur-2xs rounded-2xl p-4 shadow-xs border border-wurth-200 hover:border-wurth-700 hover:shadow-md active:scale-[0.99] transition cursor-pointer flex flex-col justify-between group"
       >
         <div class="flex items-center justify-between gap-1">
@@ -590,7 +590,7 @@ function doPost(e) {
         </div>
         <div class="mt-2 flex items-baseline gap-1.5">
           <span id="stat-pandoro-bottiglia" class="text-2xl sm:text-3xl font-extrabold text-wurth-700">10</span>
-          <span class="text-xs font-semibold text-wurth-700">confezioni</span>
+          <span class="text-xs font-semibold text-wurth-700">da consegnare</span>
         </div>
         <div class="mt-1.5 flex items-center justify-between gap-1">
           <p id="stat-pb-sub" class="text-[11px] text-slate-500 truncate">Confezione unica &gt; 6.000 €</p>
@@ -604,7 +604,7 @@ function doPost(e) {
         tabindex="0"
         onclick="openSummaryModal('pandoro')"
         onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openSummaryModal('pandoro');}"
-        title="Tocca per vedere la lista PANDORO a righe"
+        title="Tocca per vedere la lista PANDORO da consegnare"
         class="bg-white/95 backdrop-blur-2xs rounded-2xl p-4 shadow-xs border border-pine-200 hover:border-pine-700 hover:shadow-md active:scale-[0.99] transition cursor-pointer flex flex-col justify-between group"
       >
         <div class="flex items-center justify-between gap-1">
@@ -613,7 +613,7 @@ function doPost(e) {
         </div>
         <div class="mt-2 flex items-baseline gap-1.5">
           <span id="stat-pandoro-solo" class="text-2xl sm:text-3xl font-extrabold text-pine-900">10</span>
-          <span class="text-xs font-semibold text-pine-700">confezioni</span>
+          <span class="text-xs font-semibold text-pine-700">da consegnare</span>
         </div>
         <div class="mt-1.5 flex items-center justify-between gap-1">
           <p id="stat-p-sub" class="text-[11px] text-slate-500 truncate">Confezione singola ≤ 6.000 €</p>
@@ -1423,20 +1423,24 @@ function doPost(e) {
       const selectedClients = state.clients.filter(c => c.selected);
       const totalGifts = selectedClients.length;
 
-      let pandoroConBottigliaCount = 0;
-      let pandoroSempliceCount = 0;
-      let altroCount = 0;
+      let pandoroConBottigliaTotal = 0;
+      let pandoroConBottigliaPending = 0;
+      let pandoroSempliceTotal = 0;
+      let pandoroSemplicePending = 0;
+      let altroPending = 0;
       let extraBelowMinCount = 0;
       let withExtraGiftCount = 0;
 
       selectedClients.forEach(c => {
         const gift = getEffectiveGift(c);
         if (gift === 'PANDORO CON BOTTIGLIA') {
-          pandoroConBottigliaCount++;
+          pandoroConBottigliaTotal++;
+          if (!c.delivered) pandoroConBottigliaPending++;
         } else if (gift === 'PANDORO') {
-          pandoroSempliceCount++;
+          pandoroSempliceTotal++;
+          if (!c.delivered) pandoroSemplicePending++;
         } else {
-          altroCount++;
+          if (!c.delivered) altroPending++;
         }
 
         if (c.revenue <= state.minThreshold) {
@@ -1460,19 +1464,15 @@ function doPost(e) {
         ? extraParts.join(' • ')
         : `Fatturato > ${state.minThreshold.toLocaleString('it-IT')} €`;
 
-      // Card 2: Confezioni "PANDORO CON BOTTIGLIA"
-      document.getElementById('stat-pandoro-bottiglia').textContent = pandoroConBottigliaCount;
-      document.getElementById('stat-pb-sub').textContent = `Confezione unica > ${state.bottleThreshold.toLocaleString('it-IT')} €`;
+      // Card 2: Confezioni "PANDORO CON BOTTIGLIA" (Mostra il numero da consegnare)
+      document.getElementById('stat-pandoro-bottiglia').textContent = pandoroConBottigliaPending;
+      document.getElementById('stat-pb-sub').textContent = `su ${pandoroConBottigliaTotal} totali (> ${state.bottleThreshold.toLocaleString('it-IT')} €)`;
 
-      // Card 3: Confezioni "PANDORO" (Articolo distinto, NON sommato!)
-      document.getElementById('stat-pandoro-solo').textContent = pandoroSempliceCount;
-      document.getElementById('stat-p-sub').textContent = altroCount > 0
-        ? `Confezione singola (+ ${altroCount} altro)`
-        : `Confezione singola ≤ ${state.bottleThreshold.toLocaleString('it-IT')} €`;
-
-      // Card 4: Consegne
-      document.getElementById('stat-delivered').textContent = deliveredCount;
-      document.getElementById('stat-delivered-of').textContent = `/ ${totalGifts}`;
+      // Card 3: Confezioni "PANDORO" (Mostra il numero da consegnare, allineato alla lista)
+      document.getElementById('stat-pandoro-solo').textContent = pandoroSemplicePending;
+      document.getElementById('stat-p-sub').textContent = altroPending > 0
+        ? `su ${pandoroSempliceTotal} totali (+ ${altroPending} altro da cons.)`
+        : `su ${pandoroSempliceTotal} totali (≤ ${state.bottleThreshold.toLocaleString('it-IT')} €)`;
       const pct = totalGifts > 0 ? Math.round((deliveredCount / totalGifts) * 100) : 0;
       document.getElementById('stat-delivered-pct').textContent = `${pct}%`;
       document.getElementById('delivery-progress-bar').style.width = `${pct}%`;
