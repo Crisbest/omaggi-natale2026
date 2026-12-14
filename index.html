@@ -134,7 +134,7 @@
             id="summary-search-input"
             type="text"
             oninput="handleSummarySearchInput(this.value)"
-            placeholder="Cerca cliente, omaggio o note in questa lista..."
+            placeholder="Cerca cliente o omaggio in questa lista..."
             class="w-full pl-10 pr-9 py-2.5 rounded-xl bg-white border border-slate-300 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-wurth-700"
           />
           <button
@@ -147,8 +147,8 @@
           </button>
         </div>
 
-        <!-- Filtri Consegna / Stato interni al modale (visibili solo nella vista completa Totale Omaggi) -->
-        <div id="summary-subfilters" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+        <!-- Filtri Consegna / Stato interni al modale (mantenuti nascosti per lista essenziale) -->
+        <div id="summary-subfilters" class="hidden items-center gap-1.5 overflow-x-auto no-scrollbar">
           <button
             type="button"
             id="subfilter-all"
@@ -1201,6 +1201,224 @@ function doPost(e) {
       document.getElementById('header-bottle-label').textContent = state.bottleThreshold.toLocaleString('it-IT') + ' €';
     }
 
+    function renderList() {
+      try {
+        syncThresholdInputs();
+        updateDashboard();
+
+        const listContainer = document.getElementById('clients-list');
+        const emptyState = document.getElementById('empty-state');
+        if (!listContainer || !emptyState) return;
+
+        const q = (state.searchQuery || '').trim().toLowerCase();
+
+        // Filtra i clienti in base alla scheda attiva e alla ricerca testuale
+        const filtered = state.clients.filter(client => {
+          if (q) {
+            const nameMatch = (client.name || '').toLowerCase().includes(q);
+            const extraMatch = (client.extraGiftNote || '').toLowerCase().includes(q);
+            const noteMatch = (client.note || '').toLowerCase().includes(q);
+            const giftMatch = getEffectiveGift(client).toLowerCase().includes(q);
+            if (!nameMatch && !extraMatch && !noteMatch && !giftMatch) {
+              return false;
+            }
+          }
+
+          if (state.activeTab === 'omaggi') return Boolean(client.selected);
+          if (state.activeTab === 'pending') return Boolean(client.selected && !client.delivered);
+          if (state.activeTab === 'delivered') return Boolean(client.selected && client.delivered);
+          return true; // 'all'
+        });
+
+        if (filtered.length === 0) {
+          listContainer.innerHTML = '';
+          emptyState.classList.remove('hidden');
+          return;
+        }
+
+        emptyState.classList.add('hidden');
+
+        listContainer.innerHTML = filtered.map(client => {
+          const effGift = getEffectiveGift(client);
+          const isBottle = effGift === 'PANDORO CON BOTTIGLIA';
+          const isCustomGift = effGift === 'ALTRO / PERSONALIZZATO';
+          const meetsRevenueThreshold = client.revenue > state.minThreshold;
+          const isExtraBelowThreshold = client.selected && !meetsRevenueThreshold;
+
+          let cardClass = 'bg-white/95 backdrop-blur-2xs border-slate-200/90';
+          if (client.selected && client.delivered) {
+            cardClass = 'bg-pine-50/85 border-pine-300';
+          } else if (client.selected) {
+            cardClass = 'bg-white/95 backdrop-blur-2xs border-wurth-200 ring-1 ring-wurth-700/10';
+          }
+
+          let giftBadgeClass = 'bg-pine-100 text-pine-900 border-pine-200';
+          let giftIcon = '🍰';
+          if (isBottle) {
+            giftBadgeClass = 'bg-wurth-50 text-wurth-800 border-wurth-200';
+            giftIcon = '🍾';
+          } else if (isCustomGift) {
+            giftBadgeClass = 'bg-indigo-50 text-indigo-900 border-indigo-200';
+            giftIcon = '🎁';
+          }
+
+          const extraBadge = client.hasExtraGift
+            ? `<span class="bg-amber-100 text-amber-950 border border-amber-300 px-2.5 py-1 rounded-lg text-xs font-bold break-words">🎁 + Extra${client.extraGiftNote && client.extraGiftNote.trim() ? ': ' + escapeHtml(client.extraGiftNote.trim()) : ''}</span>`
+            : '';
+
+          const thresholdBadge = client.revenue > state.bottleThreshold
+            ? `<span class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-wurth-50 text-wurth-700 border border-wurth-200">&gt; ${state.bottleThreshold.toLocaleString('it-IT')} €</span>`
+            : (meetsRevenueThreshold
+              ? `<span class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-pine-50 text-pine-800 border border-pine-200">&gt; ${state.minThreshold.toLocaleString('it-IT')} €</span>`
+              : `<span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-slate-100 text-slate-600 border border-slate-200">Sotto soglia</span>`);
+
+          const modifiedBadge = (client.manualSelection || isCustomGift || client.isCustomAdded)
+            ? `<span class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-indigo-50 text-indigo-800 border border-indigo-200">${isExtraBelowThreshold ? 'Extra Soglia' : 'Modificato'}</span>`
+            : '';
+
+          const extraGiftSection = client.selected ? `
+            <div class="mt-3 p-3 rounded-xl bg-amber-50/75 border border-amber-200/90 space-y-2">
+              <label class="flex items-center gap-2.5 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  ${client.hasExtraGift ? 'checked' : ''}
+                  onchange="toggleClientExtraGift('${client.id}')"
+                  class="w-4 h-4 rounded text-amber-700 accent-amber-700 cursor-pointer"
+                />
+                <span class="text-xs sm:text-sm font-bold text-amber-950">
+                  🎁 Aggiungi Omaggio Extra <span class="font-normal text-amber-800">(oltre all'omaggio base)</span>
+                </span>
+              </label>
+              ${client.hasExtraGift ? `
+                <input
+                  id="extra-note-input-${client.id}"
+                  type="text"
+                  value="${escapeHtml(client.extraGiftNote || '')}"
+                  oninput="updateClientExtraGiftNote('${client.id}', this.value)"
+                  placeholder="Scrivi qui l'omaggio extra consegnato (es. Calendario Würth, Utensile...)"
+                  class="w-full px-3 py-2 rounded-xl bg-white border border-amber-300 text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-600"
+                />
+              ` : ''}
+            </div>
+          ` : '';
+
+          const controlsSection = client.selected ? `
+            <div class="mt-3 pt-3 border-t border-slate-200/80 flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+              <div class="flex items-center gap-2 shrink-0">
+                <label for="gift-select-${client.id}" class="text-xs font-bold text-slate-600 whitespace-nowrap">Confezione:</label>
+                <select
+                  id="gift-select-${client.id}"
+                  onchange="changeClientGift('${client.id}', this.value)"
+                  class="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-wurth-700"
+                >
+                  <option value="AUTO" ${client.giftType === 'AUTO' ? 'selected' : ''}>Auto (${client.revenue > state.bottleThreshold ? 'PANDORO CON BOTTIGLIA' : 'PANDORO'})</option>
+                  <option value="PANDORO" ${client.giftType === 'PANDORO' ? 'selected' : ''}>🍰 PANDORO</option>
+                  <option value="PANDORO CON BOTTIGLIA" ${client.giftType === 'PANDORO CON BOTTIGLIA' ? 'selected' : ''}>🍾 PANDORO CON BOTTIGLIA</option>
+                  <option value="ALTRO / PERSONALIZZATO" ${client.giftType === 'ALTRO / PERSONALIZZATO' ? 'selected' : ''}>🎁 ALTRO / PERSONALIZZATO</option>
+                </select>
+              </div>
+
+              <div class="relative flex-1">
+                <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-slate-400 text-xs pointer-events-none">📝</span>
+                <input
+                  type="text"
+                  value="${escapeHtml(client.note || '')}"
+                  oninput="updateClientNote('${client.id}', this.value)"
+                  placeholder="Note consegna (indirizzo, orari...)"
+                  class="w-full pl-8 pr-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-wurth-700"
+                />
+              </div>
+
+              <div class="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onclick="toggleClientDelivered('${client.id}')"
+                  class="flex-1 sm:flex-initial px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition flex items-center justify-center gap-1.5 shadow-2xs ${
+                    client.delivered
+                      ? 'bg-pine-700 hover:bg-pine-800 text-white'
+                      : 'bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-300'
+                  }"
+                >
+                  <span>${client.delivered ? '✅' : '⬜'}</span>
+                  <span>${client.delivered ? 'Consegnato' : 'Consegna'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  title="Rimuovi dagli omaggi"
+                  onclick="toggleClientSelection('${client.id}')"
+                  class="p-2 rounded-xl text-slate-400 hover:text-wurth-700 hover:bg-wurth-50 transition"
+                >
+                  🗑️
+                </button>
+              </div>
+            </div>
+            ${extraGiftSection}
+          ` : `
+            <div class="mt-3 pt-2.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+              <span class="text-xs text-slate-500">Non incluso negli omaggi</span>
+              <div class="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onclick="includeClientWithGift('${client.id}', 'PANDORO')"
+                  class="px-3 py-1.5 rounded-xl bg-pine-800 hover:bg-pine-900 text-white text-xs font-bold transition"
+                >
+                  + PANDORO
+                </button>
+                <button
+                  type="button"
+                  onclick="includeClientWithGift('${client.id}', 'PANDORO CON BOTTIGLIA')"
+                  class="px-3 py-1.5 rounded-xl bg-wurth-700 hover:bg-wurth-800 text-white text-xs font-bold transition"
+                >
+                  + CON BOTTIGLIA
+                </button>
+              </div>
+            </div>
+          `;
+
+          return `
+            <article class="rounded-2xl p-3.5 sm:p-4 border shadow-2xs transition ${cardClass}">
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                <label class="flex items-start sm:items-center gap-3 cursor-pointer flex-1 min-w-0 select-none">
+                  <input
+                    type="checkbox"
+                    ${client.selected ? 'checked' : ''}
+                    onchange="toggleClientSelection('${client.id}')"
+                    class="mt-0.5 sm:mt-0 w-5 h-5 rounded-lg border-slate-300 text-wurth-700 accent-wurth-700 cursor-pointer shrink-0"
+                  />
+                  <div class="min-w-0 flex-1">
+                    <div class="flex flex-wrap items-center gap-1.5">
+                      <span class="font-extrabold text-sm sm:text-base text-slate-900 break-words ${client.selected && client.delivered ? 'line-through text-slate-500' : ''}">
+                        ${escapeHtml(client.name)}
+                      </span>
+                      ${thresholdBadge}
+                      ${modifiedBadge}
+                    </div>
+                    <div class="text-xs sm:text-sm font-semibold text-slate-500 mt-0.5">
+                      Fatturato 2026: <span class="text-slate-800 font-bold">${formatEuro(client.revenue)}</span>
+                    </div>
+                  </div>
+                </label>
+
+                ${client.selected ? `
+                  <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+                    <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-extrabold border ${giftBadgeClass}">
+                      <span>${giftIcon}</span>
+                      <span>${escapeHtml(effGift)}</span>
+                    </span>
+                    ${extraBadge}
+                  </div>
+                ` : ''}
+              </div>
+              ${controlsSection}
+            </article>
+          `;
+        }).join('');
+      } catch (err) {
+        console.error('Errore durante il rendering della lista clienti:', err);
+      }
+    }
+
     function updateDashboard() {
       const selectedClients = state.clients.filter(c => c.selected);
       const totalGifts = selectedClients.length;
@@ -1352,12 +1570,13 @@ function doPost(e) {
 
     function renderSummaryModal() {
       const selectedClients = state.clients.filter(c => c.selected);
-      const isCompactEssentialView = summaryModalState.category !== 'total';
+      // Tutte e 4 le caselle in alto aprono la stessa lista essenziale a righe (solo cliente + omaggio)
+      const isCompactEssentialView = true;
 
       // Filtra prima in base alla casella cliccata in alto
       let categoryList = selectedClients;
       let headerTitle = 'Totale Omaggi';
-      let headerSubtitle = 'Vista completa e operativa';
+      let headerSubtitle = `Solo cliente e omaggio (${selectedClients.length})`;
       let headerIcon = '🎁';
       let headerBg = 'bg-slate-900 text-white border-slate-800';
 
@@ -1374,14 +1593,15 @@ function doPost(e) {
         headerIcon = '🍰';
         headerBg = 'bg-pine-800 text-white border-pine-900';
       } else if (summaryModalState.category === 'deliveries') {
-        categoryList = selectedClients;
-        headerTitle = 'Consegne';
-        headerSubtitle = `Solo cliente e omaggio (${categoryList.length})`;
+        // Mostra SOLO i clienti a cui l'omaggio è stato effettivamente CONSEGNATO
+        categoryList = selectedClients.filter(c => c.delivered);
+        headerTitle = 'Consegne Effettuate';
+        headerSubtitle = `Solo clienti consegnati (${categoryList.length})`;
         headerIcon = '🚚';
         headerBg = 'bg-amber-900 text-white border-amber-950';
       } else {
         headerTitle = 'Totale Omaggi';
-        headerSubtitle = `${selectedClients.length} clienti inclusi nella lista omaggi`;
+        headerSubtitle = `Solo cliente e omaggio (${selectedClients.length})`;
         headerIcon = '🎁';
         headerBg = 'bg-slate-900 text-white border-slate-800';
       }
@@ -1395,46 +1615,18 @@ function doPost(e) {
       const toolbarEl = document.getElementById('summary-toolbar');
       const subfiltersEl = document.getElementById('summary-subfilters');
 
-      if (isCompactEssentialView) {
-        // Nelle altre tre caselle mostriamo solo la lista essenziale senza filtri/pulsanti extra
-        toolbarEl.classList.add('hidden');
-        subfiltersEl.classList.add('hidden');
-      } else {
-        toolbarEl.classList.remove('hidden');
-        subfiltersEl.classList.remove('hidden');
+      // Nascondi filtri e pulsanti interni: le modifiche restano sempre sulla pagina principale
+      toolbarEl.classList.add('hidden');
+      subfiltersEl.classList.add('hidden');
 
-        const catPendingCount = categoryList.filter(c => !c.delivered).length;
-        const catDeliveredCount = categoryList.filter(c => c.delivered).length;
-        document.getElementById('subcount-all').textContent = categoryList.length;
-        document.getElementById('subcount-pending').textContent = catPendingCount;
-        document.getElementById('subcount-delivered').textContent = catDeliveredCount;
-
-        const allBtn = document.getElementById('subfilter-all');
-        const pendBtn = document.getElementById('subfilter-pending');
-        const delivBtn = document.getElementById('subfilter-delivered');
-
-        allBtn.className = 'summary-subfilter-btn px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition ' +
-          (summaryModalState.subFilter === 'all' ? 'bg-slate-900 text-white font-bold shadow-2xs' : 'bg-slate-200/80 text-slate-700 hover:bg-slate-200');
-        pendBtn.className = 'summary-subfilter-btn px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition ' +
-          (summaryModalState.subFilter === 'pending' ? 'bg-amber-600 text-white font-bold shadow-2xs' : 'bg-amber-100 text-amber-950 hover:bg-amber-200');
-        delivBtn.className = 'summary-subfilter-btn px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition ' +
-          (summaryModalState.subFilter === 'delivered' ? 'bg-pine-700 text-white font-bold shadow-2xs' : 'bg-pine-100 text-pine-900 hover:bg-pine-200');
-      }
-
-      // Applica filtri solo nella vista completa "Totale Omaggi"
-      const q = !isCompactEssentialView ? summaryModalState.search.trim().toLowerCase() : '';
+      // Nessun filtro extra interno al modale essenziale
+      const q = '';
       const rowsList = categoryList.filter(c => {
-        if (!isCompactEssentialView) {
-          if (summaryModalState.subFilter === 'pending' && c.delivered) return false;
-          if (summaryModalState.subFilter === 'delivered' && !c.delivered) return false;
-
-          if (q) {
-            const giftStr = getEffectiveGift(c).toLowerCase();
-            const extraStr = (c.extraGiftNote || '').toLowerCase();
-            const noteStr = (c.note || '').toLowerCase();
-            if (!c.name.toLowerCase().includes(q) && !giftStr.includes(q) && !extraStr.includes(q) && !noteStr.includes(q)) {
-              return false;
-            }
+        if (q) {
+          const giftStr = getEffectiveGift(c).toLowerCase();
+          const extraStr = (c.extraGiftNote || '').toLowerCase();
+          if (!c.name.toLowerCase().includes(q) && !giftStr.includes(q) && !extraStr.includes(q)) {
+            return false;
           }
         }
         return true;
@@ -1445,10 +1637,13 @@ function doPost(e) {
         `${rowsList.length} ${rowsList.length === 1 ? 'cliente visualizzato' : 'clienti visualizzati'}`;
 
       if (rowsList.length === 0) {
+        const emptyMsg = summaryModalState.category === 'deliveries'
+          ? 'Nessun omaggio risulta ancora consegnato'
+          : 'Nessun cliente in questa selezione';
         container.innerHTML = `
           <div class="p-8 text-center space-y-2">
             <div class="text-3xl">📋</div>
-            <p class="text-sm font-bold text-slate-800">Nessun cliente in questa selezione</p>
+            <p class="text-sm font-bold text-slate-800">${emptyMsg}</p>
           </div>
         `;
         return;
@@ -1470,344 +1665,6 @@ function doPost(e) {
           `;
         }).join('');
         return;
-      }
-
-      // Vista completa per "Totale Omaggi"
-      container.innerHTML = rowsList.map((client, idx) => {
-        const effGift = getEffectiveGift(client);
-        const giftBadge = effGift === 'PANDORO CON BOTTIGLIA'
-          ? `<span class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-extrabold bg-wurth-100 text-wurth-800 border border-wurth-200">🍾 PANDORO CON BOTTIGLIA</span>`
-          : effGift === 'PANDORO'
-          ? `<span class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-extrabold bg-pine-100 text-pine-900 border border-pine-200">🍰 PANDORO</span>`
-          : `<span class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-extrabold bg-indigo-100 text-indigo-900 border border-indigo-200">🎁 ${escapeHtml(effGift)}</span>`;
-
-        const extraBadge = client.hasExtraGift
-          ? `<div class="mt-1.5 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-amber-100 text-amber-950 border border-amber-300">
-               <span>🎁 Omaggio Extra:</span>
-               <span>${escapeHtml((client.extraGiftNote || '').trim() || 'Specificato')}</span>
-             </div>`
-          : '';
-
-        const noteLine = (client.note && client.note.trim())
-          ? `<p class="mt-1 text-xs text-slate-600 bg-slate-100/90 px-2.5 py-1 rounded-lg">📝 ${escapeHtml(client.note.trim())}</p>`
-          : '';
-
-        return `
-          <div class="px-4 py-3.5 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition ${client.delivered ? 'bg-pine-50/50' : 'hover:bg-slate-50/80'}">
-            <div class="min-w-0 flex-1">
-              <div class="flex items-start gap-2.5">
-                <span class="text-xs font-extrabold text-slate-400 pt-0.5 w-5 shrink-0">${idx + 1}.</span>
-                <div class="min-w-0 flex-1">
-                  <div class="text-sm sm:text-base font-extrabold text-slate-900 break-words ${client.delivered ? 'line-through text-slate-500' : ''}">
-                    ${escapeHtml(client.name)}
-                  </div>
-                  <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
-                    ${giftBadge}
-                    <span class="text-xs font-semibold text-slate-500">• ${formatEuro(client.revenue)}</span>
-                  </div>
-                  ${extraBadge}
-                  ${noteLine}
-                </div>
-              </div>
-            </div>
-
-            <div class="pl-7 sm:pl-0 shrink-0 flex items-center justify-end">
-              <button
-                type="button"
-                onclick="toggleDeliveredFromSummary('${client.id}')"
-                class="w-full sm:w-auto px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold flex items-center justify-center gap-1.5 transition select-none shadow-2xs ${
-                  client.delivered
-                    ? 'bg-pine-700 hover:bg-pine-800 text-white'
-                    : 'bg-white hover:bg-amber-50 text-amber-950 border-2 border-amber-400'
-                }"
-              >
-                <span>${client.delivered ? '✅' : '⬜'}</span>
-                <span>${client.delivered ? 'Consegnato' : 'Da consegnare'}</span>
-              </button>
-            </div>
-          </div>
-        `;
-      }).join('');
-    }
-
-    function renderList() {
-      syncThresholdInputs();
-      updateDashboard();
-
-      const container = document.getElementById('clients-list');
-      const emptyState = document.getElementById('empty-state');
-      const q = state.searchQuery.trim().toLowerCase();
-
-      const filtered = state.clients.filter(c => {
-        if (q) {
-          const matchName = c.name.toLowerCase().includes(q);
-          const matchNote = (c.note || '').toLowerCase().includes(q);
-          const matchExtra = (c.extraGiftNote || '').toLowerCase().includes(q);
-          if (!matchName && !matchNote && !matchExtra) return false;
-        }
-        if (state.activeTab === 'omaggi') return c.selected;
-        if (state.activeTab === 'pending') return c.selected && !c.delivered;
-        if (state.activeTab === 'delivered') return c.selected && c.delivered;
-        return true; // 'all'
-      });
-
-      if (filtered.length === 0) {
-        container.innerHTML = '';
-        emptyState.classList.remove('hidden');
-        return;
-      }
-
-      emptyState.classList.add('hidden');
-
-      const cardsHtml = filtered.map(client => {
-        const effectiveGift = getEffectiveGift(client);
-        const isManualGift = client.giftType && client.giftType !== 'AUTO';
-        const isBelowMinThreshold = client.revenue <= state.minThreshold;
-        const isExtraIncluded = client.selected && isBelowMinThreshold;
-        const hasExtra = Boolean(client.hasExtraGift);
-
-        // Stile bordo/sfondo card
-        let cardBorderBg = 'bg-white/95 backdrop-blur-2xs border-slate-200/90 opacity-95 hover:opacity-100';
-        if (client.selected && client.delivered) {
-          cardBorderBg = 'bg-pine-50/90 backdrop-blur-2xs border-pine-300';
-        } else if (client.selected) {
-          cardBorderBg = 'bg-white/95 backdrop-blur-2xs border-wurth-700/35 shadow-xs';
-        }
-
-        // Badge fascia fatturato
-        let tierBadge = '';
-        if (client.isCustomAdded) {
-          tierBadge = `<span class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-purple-100 text-purple-800">Nuovo / Extra</span>`;
-        } else if (client.revenue > state.bottleThreshold) {
-          tierBadge = `<span class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-wurth-100 text-wurth-800">&gt; ${state.bottleThreshold.toLocaleString('it-IT')} €</span>`;
-        } else if (client.revenue > state.minThreshold) {
-          tierBadge = `<span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-pine-100 text-pine-900">${state.minThreshold.toLocaleString('it-IT')} - ${state.bottleThreshold.toLocaleString('it-IT')} €</span>`;
-        } else {
-          tierBadge = `<span class="px-2 py-0.5 rounded-md text-[11px] font-medium bg-slate-100 text-slate-500">≤ ${state.minThreshold.toLocaleString('it-IT')} €</span>`;
-        }
-
-        const extraTag = (isExtraIncluded && !client.isCustomAdded)
-          ? `<span class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-amber-100 text-amber-900 border border-amber-300">Extra soglia</span>`
-          : '';
-        const manualTag = (client.selected && isManualGift)
-          ? `<span class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-indigo-100 text-indigo-800 border border-indigo-200">Modificato</span>`
-          : '';
-
-        // Badge confezione principale + eventuale badge Omaggio Extra
-        let giftBadgeHtml = '';
-        if (effectiveGift === 'PANDORO CON BOTTIGLIA') {
-          giftBadgeHtml = `<span class="px-3 py-1 rounded-xl text-xs font-extrabold bg-wurth-100 text-wurth-800 border border-wurth-300 whitespace-nowrap">🍾 PANDORO CON BOTTIGLIA</span>`;
-        } else if (effectiveGift === 'PANDORO') {
-          giftBadgeHtml = `<span class="px-3 py-1 rounded-xl text-xs font-extrabold bg-pine-100 text-pine-900 border border-pine-300 whitespace-nowrap">🍰 PANDORO</span>`;
-        } else {
-          giftBadgeHtml = `<span class="px-3 py-1 rounded-xl text-xs font-extrabold bg-indigo-100 text-indigo-900 border border-indigo-300 whitespace-nowrap">🎁 ALTRO / PERSONALIZZATO</span>`;
-        }
-
-        const extraGiftSummaryBadge = (client.selected && hasExtra)
-          ? `<span class="px-2.5 py-1 rounded-xl text-xs font-bold bg-amber-100 text-amber-950 border border-amber-300 max-w-full truncate">
-               🎁 + Extra${client.extraGiftNote && client.extraGiftNote.trim() ? ': ' + escapeHtml(client.extraGiftNote.trim()) : ''}
-             </span>`
-          : '';
-
-        const autoDefaultText = client.revenue > state.bottleThreshold ? 'PANDORO CON BOTTIGLIA' : 'PANDORO';
-
-        const controlsSection = client.selected ? `
-          <div class="mt-3 pt-3 border-t border-slate-200/80 space-y-2.5">
-            <!-- Riga 1: Selettore Confezione Base, Note Consegna e Pulsante Consegnato -->
-            <div class="grid grid-cols-1 md:grid-cols-12 gap-2.5 items-center">
-              <!-- Selettore Confezione Omaggio Modificabile -->
-              <div class="md:col-span-5 flex items-center gap-2">
-                <label class="text-xs font-bold text-slate-500 shrink-0">Confezione:</label>
-                <select
-                  onchange="changeClientGift('${client.id}', this.value)"
-                  aria-label="Scegli confezione omaggio per ${escapeHtml(client.name)}"
-                  class="w-full px-3 py-2 rounded-xl text-xs sm:text-sm font-bold border transition cursor-pointer focus:outline-none focus:ring-2 focus:ring-wurth-700 ${
-                    effectiveGift === 'PANDORO CON BOTTIGLIA'
-                      ? 'bg-wurth-50 border-wurth-300 text-wurth-900'
-                      : effectiveGift === 'ALTRO / PERSONALIZZATO'
-                      ? 'bg-indigo-50 border-indigo-300 text-indigo-950'
-                      : 'bg-pine-50 border-pine-300 text-pine-950'
-                  }"
-                >
-                  <option value="AUTO" ${client.giftType === 'AUTO' ? 'selected' : ''}>Auto (${autoDefaultText})</option>
-                  <option value="PANDORO CON BOTTIGLIA" ${client.giftType === 'PANDORO CON BOTTIGLIA' ? 'selected' : ''}>🍾 PANDORO CON BOTTIGLIA</option>
-                  <option value="PANDORO" ${client.giftType === 'PANDORO' ? 'selected' : ''}>🍰 PANDORO</option>
-                  <option value="ALTRO / PERSONALIZZATO" ${client.giftType === 'ALTRO / PERSONALIZZATO' ? 'selected' : ''}>🎁 ALTRO / PERSONALIZZATO</option>
-                </select>
-              </div>
-
-              <!-- Campo Note Consegna -->
-              <div class="md:col-span-4 relative">
-                <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-slate-400 text-xs pointer-events-none">📝</span>
-                <input
-                  type="text"
-                  value="${escapeHtml(client.note || '')}"
-                  oninput="updateClientNote('${client.id}', this.value)"
-                  placeholder="Note consegna (indirizzo, orari...)"
-                  class="w-full pl-8 pr-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-wurth-700 transition"
-                />
-              </div>
-
-              <!-- Pulsante Consegnato + Rimuovi -->
-              <div class="md:col-span-3 flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onclick="toggleClientDelivered('${client.id}')"
-                  class="flex-1 py-2 px-3 rounded-xl font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 transition select-none shadow-2xs ${
-                    client.delivered
-                      ? 'bg-pine-700 hover:bg-pine-800 text-white'
-                      : 'bg-amber-50 hover:bg-amber-100 text-amber-950 border-2 border-amber-300'
-                  }"
-                >
-                  <span>${client.delivered ? '✅' : '⬜'}</span>
-                  <span>${client.delivered ? 'Consegnato' : 'Consegna'}</span>
-                </button>
-
-                <button
-                  type="button"
-                  onclick="toggleClientSelection('${client.id}')"
-                  title="Rimuovi dall'elenco omaggi"
-                  class="p-2 rounded-xl text-slate-400 hover:text-wurth-700 hover:bg-wurth-50 border border-transparent hover:border-wurth-200 transition shrink-0"
-                >
-                  <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
-                </button>
-              </div>
-            </div>
-
-            <!-- Riga 2: Flag Aggiungi Omaggio Extra + Campo Nota Dedicato Espandibile -->
-            <div class="rounded-xl p-2.5 border transition-colors ${hasExtra ? 'bg-amber-50/80 border-amber-300' : 'bg-slate-50/80 border-slate-200/70'}">
-              <label class="flex items-center gap-2.5 cursor-pointer select-none">
-                <input
-                  type="checkbox"
-                  ${hasExtra ? 'checked' : ''}
-                  onchange="toggleClientExtraGift('${client.id}')"
-                  class="w-4 h-4 sm:w-5 sm:h-5 rounded border-slate-300 text-wurth-700 focus:ring-wurth-700 cursor-pointer accent-wurth-700"
-                />
-                <span class="text-xs sm:text-sm font-bold ${hasExtra ? 'text-amber-950' : 'text-slate-700'}">
-                  🎁 Aggiungi Omaggio Extra <span class="font-normal text-slate-500">(oltre all'omaggio base)</span>
-                </span>
-              </label>
-
-              ${hasExtra ? `
-                <div class="mt-2 pl-0 sm:pl-7">
-                  <input
-                    id="extra-note-input-${client.id}"
-                    type="text"
-                    value="${escapeHtml(client.extraGiftNote || '')}"
-                    oninput="updateClientExtraGiftNote('${client.id}', this.value)"
-                    placeholder="Scrivi omaggio extra consegnato (es. Calendario Würth, Utensile, Cesto, Gadget...)"
-                    class="w-full px-3.5 py-2 rounded-xl bg-white border border-amber-300 text-xs sm:text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-500 shadow-2xs"
-                  />
-                </div>
-              ` : ''}
-            </div>
-          </div>
-        ` : `
-          <div class="mt-2.5 pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
-            <span>Escluso (fatturato ≤ ${state.minThreshold.toLocaleString('it-IT')} €)</span>
-            <div class="flex items-center gap-1.5">
-              <button
-                type="button"
-                onclick="includeClientWithGift('${client.id}', 'PANDORO')"
-                class="px-2.5 py-1.5 rounded-lg bg-pine-50 hover:bg-pine-100 text-pine-900 font-bold border border-pine-200 transition"
-              >
-                + PANDORO
-              </button>
-              <button
-                type="button"
-                onclick="includeClientWithGift('${client.id}', 'PANDORO CON BOTTIGLIA')"
-                class="px-2.5 py-1.5 rounded-lg bg-wurth-50 hover:bg-wurth-100 text-wurth-800 font-bold border border-wurth-200 transition"
-              >
-                + PANDORO CON BOTTIGLIA
-              </button>
-            </div>
-          </div>
-        `;
-
-        return `
-          <article class="rounded-2xl p-3.5 sm:p-4 border transition-all ${cardBorderBg}">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-              <!-- Checkbox Inclusione Omaggio + Dati Cliente -->
-              <label class="flex items-start sm:items-center gap-3 cursor-pointer flex-1 min-w-0 select-none">
-                <input
-                  type="checkbox"
-                  ${client.selected ? 'checked' : ''}
-                  onchange="toggleClientSelection('${client.id}')"
-                  class="mt-1 sm:mt-0 w-6 h-6 rounded-lg border-slate-300 text-wurth-700 focus:ring-wurth-700 cursor-pointer shrink-0 accent-wurth-700"
-                />
-                <div class="min-w-0 flex-1">
-                  <div class="flex flex-wrap items-center gap-1.5">
-                    <h2 class="font-bold text-sm sm:text-base text-slate-900 break-words ${client.selected && client.delivered ? 'line-through text-slate-500' : ''}">
-                      ${escapeHtml(client.name)}
-                    </h2>
-                    ${tierBadge}
-                    ${extraTag}
-                    ${manualTag}
-                  </div>
-                  <p class="text-xs sm:text-sm text-slate-500 mt-0.5 font-medium">
-                    Fatturato 2026: <strong class="text-slate-800">${formatEuro(client.revenue)}</strong>
-                  </p>
-                </div>
-              </label>
-
-              <!-- Badge Confezione + Eventuale Badge Extra a destra -->
-              ${client.selected ? `
-                <div class="flex flex-wrap items-center gap-1.5 shrink-0 self-start sm:self-center max-w-full">
-                  ${giftBadgeHtml}
-                  ${extraGiftSummaryBadge}
-                </div>
-              ` : ''}
-            </div>
-
-            ${controlsSection}
-          </article>
-        `;
-      }).join('');
-
-      container.innerHTML = cardsHtml;
-    }
-
-    // =========================================================================
-    // 5. MODALE AGGIUNGI CLIENTE EXTRA (DA LISTA CLIENTI O NUOVO MANUALE)
-    // =========================================================================
-    function openAddClientModal(defaultTab = 'existing') {
-      document.getElementById('extra-search-input').value = '';
-      document.getElementById('new-client-name').value = '';
-      document.getElementById('new-client-revenue').value = '0';
-      document.getElementById('new-client-gift').value = 'PANDORO';
-      document.getElementById('new-client-note').value = '';
-
-      switchExtraTab(defaultTab);
-      const modal = document.getElementById('add-client-modal');
-      modal.classList.remove('hidden');
-      modal.classList.add('flex');
-    }
-
-    function closeAddClientModal() {
-      const modal = document.getElementById('add-client-modal');
-      modal.classList.add('hidden');
-      modal.classList.remove('flex');
-    }
-
-    function switchExtraTab(tab) {
-      const btnExisting = document.getElementById('extra-tab-existing');
-      const btnManual = document.getElementById('extra-tab-manual');
-      const panelExisting = document.getElementById('extra-panel-existing');
-      const panelManual = document.getElementById('extra-panel-manual');
-
-      if (tab === 'existing') {
-        btnExisting.className = 'py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold transition bg-white text-pine-900 shadow-xs';
-        btnManual.className = 'py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold transition text-slate-600 hover:text-slate-900';
-        panelExisting.classList.remove('hidden');
-        panelManual.classList.add('hidden');
-        renderExistingExcludedList();
-        setTimeout(() => document.getElementById('extra-search-input').focus(), 50);
-      } else {
-        btnManual.className = 'py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold transition bg-white text-pine-900 shadow-xs';
-        btnExisting.className = 'py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold transition text-slate-600 hover:text-slate-900';
-        panelManual.classList.remove('hidden');
-        panelExisting.classList.add('hidden');
-        setTimeout(() => document.getElementById('new-client-name').focus(), 50);
       }
     }
 
