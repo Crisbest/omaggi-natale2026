@@ -102,6 +102,99 @@
   <!-- Toast Notification Container -->
   <div id="toast-container" class="fixed bottom-4 right-4 left-4 sm:left-auto sm:w-96 z-50 flex flex-col gap-2 pointer-events-none"></div>
 
+  <!-- Modale Riepilogo Rapido a Righe (Apertura al click sulle 4 Caselle in Alto) -->
+  <div id="summary-detail-modal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-slate-900/65 backdrop-blur-xs p-0 sm:p-4" onclick="handleSummaryBackdropClick(event)">
+    <div class="bg-white rounded-t-3xl sm:rounded-2xl shadow-2xl max-w-2xl w-full border border-slate-200 max-h-[88vh] sm:max-h-[85vh] flex flex-col overflow-hidden">
+      <!-- Header Modale Riepilogo -->
+      <div id="summary-modal-header" class="flex items-center justify-between gap-3 px-4 sm:px-5 py-4 border-b border-slate-200 bg-slate-900 text-white shrink-0">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <span id="summary-modal-icon" class="text-2xl leading-none shrink-0">🎁</span>
+          <div class="min-w-0">
+            <h3 id="summary-modal-title" class="text-base sm:text-lg font-extrabold tracking-tight truncate">Dettaglio Omaggi</h3>
+            <p id="summary-modal-subtitle" class="text-xs text-slate-300 truncate">Lista ordinata a righe</p>
+          </div>
+        </div>
+        <button
+          type="button"
+          onclick="closeSummaryModal()"
+          aria-label="Chiudi pannello riepilogo"
+          class="p-2 rounded-xl text-slate-200 hover:text-white hover:bg-white/15 transition shrink-0 font-bold text-base leading-none"
+        >
+          ✕
+        </button>
+      </div>
+
+      <!-- Barra Ricerca + Filtri Rapidi nel Modale -->
+      <div id="summary-toolbar" class="p-3.5 sm:px-5 sm:py-3.5 bg-slate-50 border-b border-slate-200/80 space-y-2.5 shrink-0">
+        <div class="relative">
+          <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400 pointer-events-none">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+          </span>
+          <input
+            id="summary-search-input"
+            type="text"
+            oninput="handleSummarySearchInput(this.value)"
+            placeholder="Cerca cliente, omaggio o note in questa lista..."
+            class="w-full pl-10 pr-9 py-2.5 rounded-xl bg-white border border-slate-300 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-wurth-700"
+          />
+          <button
+            id="summary-clear-search-btn"
+            type="button"
+            onclick="clearSummarySearch()"
+            class="hidden absolute inset-y-0 right-0 pr-3 items-center text-slate-400 hover:text-slate-700 font-bold text-sm"
+          >
+            ✕
+          </button>
+        </div>
+
+        <!-- Filtri Consegna / Stato interni al modale (visibili solo nella vista completa Totale Omaggi) -->
+        <div id="summary-subfilters" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+          <button
+            type="button"
+            id="subfilter-all"
+            onclick="setSummarySubFilter('all')"
+            class="summary-subfilter-btn px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition bg-slate-900 text-white"
+          >
+            Tutti (<span id="subcount-all">0</span>)
+          </button>
+          <button
+            type="button"
+            id="subfilter-pending"
+            onclick="setSummarySubFilter('pending')"
+            class="summary-subfilter-btn px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition bg-amber-100 text-amber-950 hover:bg-amber-200"
+          >
+            Da consegnare (<span id="subcount-pending">0</span>)
+          </button>
+          <button
+            type="button"
+            id="subfilter-delivered"
+            onclick="setSummarySubFilter('delivered')"
+            class="summary-subfilter-btn px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition bg-pine-100 text-pine-900 hover:bg-pine-200"
+          >
+            Consegnati (<span id="subcount-delivered">0</span>)
+          </button>
+        </div>
+      </div>
+
+      <!-- Elenco Ordinato a Righe (Uno Sotto l'Altro) -->
+      <div id="summary-rows-container" class="flex-1 overflow-y-auto divide-y divide-slate-200/80 bg-white">
+        <!-- Popolato dinamicamente via JS -->
+      </div>
+
+      <!-- Footer Modale -->
+      <div class="px-4 sm:px-5 py-3 border-t border-slate-200 bg-slate-50 flex items-center justify-between gap-2 shrink-0">
+        <span id="summary-modal-footer-count" class="text-xs font-semibold text-slate-600">0 righe visualizzate</span>
+        <button
+          type="button"
+          onclick="closeSummaryModal()"
+          class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-bold transition"
+        >
+          Chiudi
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- Modale di Conferma Personalizzata -->
   <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
     <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 border border-slate-200">
@@ -457,24 +550,41 @@ function doPost(e) {
   <!-- Main Content -->
   <main class="flex-1 max-w-6xl w-full mx-auto px-4 py-5 space-y-5 relative z-10">
 
-    <!-- 1. Dashboard Riepilogativa (4 Card con Confezioni Distinte + Extra) -->
+    <!-- 1. Dashboard Riepilogativa (4 Card Cliccabili con Lista Rapida a Righe) -->
     <section aria-label="Riepilogo Omaggi Selezionati" class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
       <!-- Card 1: Totale Omaggi + Clienti con Extra -->
-      <div class="bg-white/95 backdrop-blur-2xs rounded-2xl p-4 shadow-xs border border-slate-200/90 flex flex-col justify-between">
-        <div class="flex items-center justify-between">
-          <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Totale Omaggi</span>
-          <span class="w-8 h-8 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center text-base">🎁</span>
+      <div
+        role="button"
+        tabindex="0"
+        onclick="openSummaryModal('total')"
+        onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openSummaryModal('total');}"
+        title="Tocca per vedere la lista completa degli omaggi a righe"
+        class="bg-white/95 backdrop-blur-2xs rounded-2xl p-4 shadow-xs border border-slate-200/90 hover:border-slate-400 hover:shadow-md active:scale-[0.99] transition cursor-pointer flex flex-col justify-between group"
+      >
+        <div class="flex items-center justify-between gap-1">
+          <span class="text-xs font-bold uppercase tracking-wider text-slate-500 group-hover:text-slate-800 transition">Totale Omaggi</span>
+          <span class="w-8 h-8 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center text-base shrink-0">🎁</span>
         </div>
         <div class="mt-2 flex items-baseline gap-1.5">
           <span id="stat-total-gifts" class="text-2xl sm:text-3xl font-extrabold text-slate-900">20</span>
           <span id="stat-total-clients" class="text-xs font-medium text-slate-400">su 83 clienti</span>
         </div>
-        <p id="stat-extra-info" class="text-[11px] font-semibold text-amber-700 mt-1">0 con omaggio extra</p>
+        <div class="mt-1.5 flex items-center justify-between gap-1">
+          <p id="stat-extra-info" class="text-[11px] font-semibold text-amber-700 truncate">0 con omaggio extra</p>
+          <span class="text-[11px] font-bold text-slate-600 group-hover:text-slate-950 shrink-0">Lista ▸</span>
+        </div>
       </div>
 
       <!-- Card 2: Confezioni "PANDORO CON BOTTIGLIA" -->
-      <div class="bg-white/95 backdrop-blur-2xs rounded-2xl p-4 shadow-xs border border-wurth-200 flex flex-col justify-between">
-        <div class="flex items-center justify-between">
+      <div
+        role="button"
+        tabindex="0"
+        onclick="openSummaryModal('bottle')"
+        onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openSummaryModal('bottle');}"
+        title="Tocca per vedere la lista PANDORO CON BOTTIGLIA a righe"
+        class="bg-white/95 backdrop-blur-2xs rounded-2xl p-4 shadow-xs border border-wurth-200 hover:border-wurth-700 hover:shadow-md active:scale-[0.99] transition cursor-pointer flex flex-col justify-between group"
+      >
+        <div class="flex items-center justify-between gap-1">
           <span class="text-[11px] sm:text-xs font-extrabold uppercase tracking-wider text-wurth-700">PANDORO CON BOTTIGLIA</span>
           <span class="w-8 h-8 rounded-lg bg-wurth-50 text-wurth-700 flex items-center justify-center text-base shrink-0">🍾</span>
         </div>
@@ -482,12 +592,22 @@ function doPost(e) {
           <span id="stat-pandoro-bottiglia" class="text-2xl sm:text-3xl font-extrabold text-wurth-700">10</span>
           <span class="text-xs font-semibold text-wurth-700">confezioni</span>
         </div>
-        <p id="stat-pb-sub" class="text-[11px] text-slate-500 mt-1">Confezione unica &gt; 6.000 €</p>
+        <div class="mt-1.5 flex items-center justify-between gap-1">
+          <p id="stat-pb-sub" class="text-[11px] text-slate-500 truncate">Confezione unica &gt; 6.000 €</p>
+          <span class="text-[11px] font-bold text-wurth-700 group-hover:underline shrink-0">Lista ▸</span>
+        </div>
       </div>
 
       <!-- Card 3: Confezioni "PANDORO" (Solo Pandoro semplice, NON sommato!) -->
-      <div class="bg-white/95 backdrop-blur-2xs rounded-2xl p-4 shadow-xs border border-pine-200 flex flex-col justify-between">
-        <div class="flex items-center justify-between">
+      <div
+        role="button"
+        tabindex="0"
+        onclick="openSummaryModal('pandoro')"
+        onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openSummaryModal('pandoro');}"
+        title="Tocca per vedere la lista PANDORO a righe"
+        class="bg-white/95 backdrop-blur-2xs rounded-2xl p-4 shadow-xs border border-pine-200 hover:border-pine-700 hover:shadow-md active:scale-[0.99] transition cursor-pointer flex flex-col justify-between group"
+      >
+        <div class="flex items-center justify-between gap-1">
           <span class="text-[11px] sm:text-xs font-extrabold uppercase tracking-wider text-pine-800">PANDORO</span>
           <span class="w-8 h-8 rounded-lg bg-pine-50 text-pine-800 flex items-center justify-center text-base shrink-0">🍰</span>
         </div>
@@ -495,14 +615,24 @@ function doPost(e) {
           <span id="stat-pandoro-solo" class="text-2xl sm:text-3xl font-extrabold text-pine-900">10</span>
           <span class="text-xs font-semibold text-pine-700">confezioni</span>
         </div>
-        <p id="stat-p-sub" class="text-[11px] text-slate-500 mt-1">Confezione singola ≤ 6.000 €</p>
+        <div class="mt-1.5 flex items-center justify-between gap-1">
+          <p id="stat-p-sub" class="text-[11px] text-slate-500 truncate">Confezione singola ≤ 6.000 €</p>
+          <span class="text-[11px] font-bold text-pine-800 group-hover:underline shrink-0">Lista ▸</span>
+        </div>
       </div>
 
       <!-- Card 4: Consegne Completate -->
-      <div class="bg-white/95 backdrop-blur-2xs rounded-2xl p-4 shadow-xs border border-amber-200/90 flex flex-col justify-between">
-        <div class="flex items-center justify-between">
+      <div
+        role="button"
+        tabindex="0"
+        onclick="openSummaryModal('deliveries')"
+        onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openSummaryModal('deliveries');}"
+        title="Tocca per vedere lo stato consegne a righe e spuntare"
+        class="bg-white/95 backdrop-blur-2xs rounded-2xl p-4 shadow-xs border border-amber-200/90 hover:border-amber-500 hover:shadow-md active:scale-[0.99] transition cursor-pointer flex flex-col justify-between group"
+      >
+        <div class="flex items-center justify-between gap-1">
           <span class="text-xs font-bold uppercase tracking-wider text-amber-800">Consegne</span>
-          <span class="w-8 h-8 rounded-lg bg-amber-50 text-amber-700 flex items-center justify-center text-base">🚚</span>
+          <span class="w-8 h-8 rounded-lg bg-amber-50 text-amber-700 flex items-center justify-center text-base shrink-0">🚚</span>
         </div>
         <div class="mt-2 flex items-baseline justify-between">
           <div>
@@ -513,6 +643,9 @@ function doPost(e) {
         </div>
         <div class="w-full bg-slate-100 rounded-full h-2 mt-2 overflow-hidden">
           <div id="delivery-progress-bar" class="bg-pine-700 h-2 rounded-full transition-all duration-300" style="width: 0%"></div>
+        </div>
+        <div class="mt-1 flex justify-end">
+          <span class="text-[11px] font-bold text-amber-800 group-hover:underline">Dettaglio consegne ▸</span>
         </div>
       </div>
     </section>
@@ -1131,6 +1264,270 @@ function doPost(e) {
       document.getElementById('count-pending').textContent = pendingCount;
       document.getElementById('count-delivered').textContent = deliveredCount;
       document.getElementById('count-all').textContent = state.clients.length;
+
+      // Se il modale riepilogo a righe è aperto, mantienilo aggiornato in tempo reale
+      if (summaryModalState.isOpen) {
+        renderSummaryModal();
+      }
+    }
+
+    // =========================================================================
+    // 4B. MODALE RIEPILOGO RAPIDO A RIGHE PER LE 4 CASELLE IN ALTO
+    // =========================================================================
+    let summaryModalState = {
+      isOpen: false,
+      category: 'total', // 'total' | 'bottle' | 'pandoro' | 'deliveries'
+      subFilter: 'all',  // 'all' | 'pending' | 'delivered'
+      search: ''
+    };
+
+    function openSummaryModal(category) {
+      summaryModalState.isOpen = true;
+      summaryModalState.category = category;
+      summaryModalState.subFilter = 'all';
+      summaryModalState.search = '';
+
+      const searchInput = document.getElementById('summary-search-input');
+      searchInput.value = '';
+      document.getElementById('summary-clear-search-btn').classList.add('hidden');
+      document.getElementById('summary-clear-search-btn').classList.remove('flex');
+
+      const modal = document.getElementById('summary-detail-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+
+      renderSummaryModal();
+    }
+
+    function closeSummaryModal() {
+      summaryModalState.isOpen = false;
+      const modal = document.getElementById('summary-detail-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function handleSummaryBackdropClick(event) {
+      if (event.target && event.target.id === 'summary-detail-modal') {
+        closeSummaryModal();
+      }
+    }
+
+    function setSummarySubFilter(subFilter) {
+      summaryModalState.subFilter = subFilter;
+      renderSummaryModal();
+    }
+
+    function handleSummarySearchInput(val) {
+      summaryModalState.search = val;
+      const clearBtn = document.getElementById('summary-clear-search-btn');
+      if (val.length > 0) {
+        clearBtn.classList.remove('hidden');
+        clearBtn.classList.add('flex');
+      } else {
+        clearBtn.classList.add('hidden');
+        clearBtn.classList.remove('flex');
+      }
+      renderSummaryModal();
+    }
+
+    function clearSummarySearch() {
+      document.getElementById('summary-search-input').value = '';
+      handleSummarySearchInput('');
+    }
+
+    function toggleDeliveredFromSummary(clientId) {
+      toggleClientDelivered(clientId);
+      if (summaryModalState.isOpen) {
+        renderSummaryModal();
+      }
+    }
+
+    function formatCompactGiftLabel(client) {
+      const effGift = getEffectiveGift(client);
+      const extraText = client.hasExtraGift
+        ? ` + Extra${client.extraGiftNote && client.extraGiftNote.trim() ? ': ' + client.extraGiftNote.trim() : ''}`
+        : '';
+      return `${effGift}${extraText}`;
+    }
+
+    function renderSummaryModal() {
+      const selectedClients = state.clients.filter(c => c.selected);
+      const isCompactEssentialView = summaryModalState.category !== 'total';
+
+      // Filtra prima in base alla casella cliccata in alto
+      let categoryList = selectedClients;
+      let headerTitle = 'Totale Omaggi';
+      let headerSubtitle = 'Vista completa e operativa';
+      let headerIcon = '🎁';
+      let headerBg = 'bg-slate-900 text-white border-slate-800';
+
+      if (summaryModalState.category === 'bottle') {
+        categoryList = selectedClients.filter(c => getEffectiveGift(c) === 'PANDORO CON BOTTIGLIA');
+        headerTitle = 'PANDORO CON BOTTIGLIA';
+        headerSubtitle = `Solo cliente e omaggio (${categoryList.length})`;
+        headerIcon = '🍾';
+        headerBg = 'bg-wurth-800 text-white border-wurth-900';
+      } else if (summaryModalState.category === 'pandoro') {
+        categoryList = selectedClients.filter(c => getEffectiveGift(c) === 'PANDORO');
+        headerTitle = 'PANDORO';
+        headerSubtitle = `Solo cliente e omaggio (${categoryList.length})`;
+        headerIcon = '🍰';
+        headerBg = 'bg-pine-800 text-white border-pine-900';
+      } else if (summaryModalState.category === 'deliveries') {
+        categoryList = selectedClients;
+        headerTitle = 'Consegne';
+        headerSubtitle = `Solo cliente e omaggio (${categoryList.length})`;
+        headerIcon = '🚚';
+        headerBg = 'bg-amber-900 text-white border-amber-950';
+      } else {
+        headerTitle = 'Totale Omaggi';
+        headerSubtitle = `${selectedClients.length} clienti inclusi nella lista omaggi`;
+        headerIcon = '🎁';
+        headerBg = 'bg-slate-900 text-white border-slate-800';
+      }
+
+      const headerEl = document.getElementById('summary-modal-header');
+      headerEl.className = `flex items-center justify-between gap-3 px-4 sm:px-5 py-4 border-b shrink-0 ${headerBg}`;
+      document.getElementById('summary-modal-icon').textContent = headerIcon;
+      document.getElementById('summary-modal-title').textContent = headerTitle;
+      document.getElementById('summary-modal-subtitle').textContent = headerSubtitle;
+
+      const toolbarEl = document.getElementById('summary-toolbar');
+      const subfiltersEl = document.getElementById('summary-subfilters');
+
+      if (isCompactEssentialView) {
+        // Nelle altre tre caselle mostriamo solo la lista essenziale senza filtri/pulsanti extra
+        toolbarEl.classList.add('hidden');
+        subfiltersEl.classList.add('hidden');
+      } else {
+        toolbarEl.classList.remove('hidden');
+        subfiltersEl.classList.remove('hidden');
+
+        const catPendingCount = categoryList.filter(c => !c.delivered).length;
+        const catDeliveredCount = categoryList.filter(c => c.delivered).length;
+        document.getElementById('subcount-all').textContent = categoryList.length;
+        document.getElementById('subcount-pending').textContent = catPendingCount;
+        document.getElementById('subcount-delivered').textContent = catDeliveredCount;
+
+        const allBtn = document.getElementById('subfilter-all');
+        const pendBtn = document.getElementById('subfilter-pending');
+        const delivBtn = document.getElementById('subfilter-delivered');
+
+        allBtn.className = 'summary-subfilter-btn px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition ' +
+          (summaryModalState.subFilter === 'all' ? 'bg-slate-900 text-white font-bold shadow-2xs' : 'bg-slate-200/80 text-slate-700 hover:bg-slate-200');
+        pendBtn.className = 'summary-subfilter-btn px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition ' +
+          (summaryModalState.subFilter === 'pending' ? 'bg-amber-600 text-white font-bold shadow-2xs' : 'bg-amber-100 text-amber-950 hover:bg-amber-200');
+        delivBtn.className = 'summary-subfilter-btn px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition ' +
+          (summaryModalState.subFilter === 'delivered' ? 'bg-pine-700 text-white font-bold shadow-2xs' : 'bg-pine-100 text-pine-900 hover:bg-pine-200');
+      }
+
+      // Applica filtri solo nella vista completa "Totale Omaggi"
+      const q = !isCompactEssentialView ? summaryModalState.search.trim().toLowerCase() : '';
+      const rowsList = categoryList.filter(c => {
+        if (!isCompactEssentialView) {
+          if (summaryModalState.subFilter === 'pending' && c.delivered) return false;
+          if (summaryModalState.subFilter === 'delivered' && !c.delivered) return false;
+
+          if (q) {
+            const giftStr = getEffectiveGift(c).toLowerCase();
+            const extraStr = (c.extraGiftNote || '').toLowerCase();
+            const noteStr = (c.note || '').toLowerCase();
+            if (!c.name.toLowerCase().includes(q) && !giftStr.includes(q) && !extraStr.includes(q) && !noteStr.includes(q)) {
+              return false;
+            }
+          }
+        }
+        return true;
+      });
+
+      const container = document.getElementById('summary-rows-container');
+      document.getElementById('summary-modal-footer-count').textContent =
+        `${rowsList.length} ${rowsList.length === 1 ? 'cliente visualizzato' : 'clienti visualizzati'}`;
+
+      if (rowsList.length === 0) {
+        container.innerHTML = `
+          <div class="p-8 text-center space-y-2">
+            <div class="text-3xl">📋</div>
+            <p class="text-sm font-bold text-slate-800">Nessun cliente in questa selezione</p>
+          </div>
+        `;
+        return;
+      }
+
+      // Vista essenziale a righe: SOLO nome del cliente e affianco l'omaggio (più eventuale omaggio extra)
+      if (isCompactEssentialView) {
+        container.innerHTML = rowsList.map((client) => {
+          const compactGift = formatCompactGiftLabel(client);
+          return `
+            <div class="px-4 py-3 sm:px-5 flex items-center justify-between gap-3 bg-white hover:bg-slate-50">
+              <span class="text-sm sm:text-base font-bold text-slate-900 break-words">
+                ${escapeHtml(client.name)}
+              </span>
+              <span class="text-xs sm:text-sm font-extrabold text-wurth-800 bg-slate-100 border border-slate-200 px-2.5 py-1 rounded-lg shrink-0 text-right max-w-[55%] break-words">
+                ${escapeHtml(compactGift)}
+              </span>
+            </div>
+          `;
+        }).join('');
+        return;
+      }
+
+      // Vista completa per "Totale Omaggi"
+      container.innerHTML = rowsList.map((client, idx) => {
+        const effGift = getEffectiveGift(client);
+        const giftBadge = effGift === 'PANDORO CON BOTTIGLIA'
+          ? `<span class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-extrabold bg-wurth-100 text-wurth-800 border border-wurth-200">🍾 PANDORO CON BOTTIGLIA</span>`
+          : effGift === 'PANDORO'
+          ? `<span class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-extrabold bg-pine-100 text-pine-900 border border-pine-200">🍰 PANDORO</span>`
+          : `<span class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-extrabold bg-indigo-100 text-indigo-900 border border-indigo-200">🎁 ${escapeHtml(effGift)}</span>`;
+
+        const extraBadge = client.hasExtraGift
+          ? `<div class="mt-1.5 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-amber-100 text-amber-950 border border-amber-300">
+               <span>🎁 Omaggio Extra:</span>
+               <span>${escapeHtml((client.extraGiftNote || '').trim() || 'Specificato')}</span>
+             </div>`
+          : '';
+
+        const noteLine = (client.note && client.note.trim())
+          ? `<p class="mt-1 text-xs text-slate-600 bg-slate-100/90 px-2.5 py-1 rounded-lg">📝 ${escapeHtml(client.note.trim())}</p>`
+          : '';
+
+        return `
+          <div class="px-4 py-3.5 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition ${client.delivered ? 'bg-pine-50/50' : 'hover:bg-slate-50/80'}">
+            <div class="min-w-0 flex-1">
+              <div class="flex items-start gap-2.5">
+                <span class="text-xs font-extrabold text-slate-400 pt-0.5 w-5 shrink-0">${idx + 1}.</span>
+                <div class="min-w-0 flex-1">
+                  <div class="text-sm sm:text-base font-extrabold text-slate-900 break-words ${client.delivered ? 'line-through text-slate-500' : ''}">
+                    ${escapeHtml(client.name)}
+                  </div>
+                  <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
+                    ${giftBadge}
+                    <span class="text-xs font-semibold text-slate-500">• ${formatEuro(client.revenue)}</span>
+                  </div>
+                  ${extraBadge}
+                  ${noteLine}
+                </div>
+              </div>
+            </div>
+
+            <div class="pl-7 sm:pl-0 shrink-0 flex items-center justify-end">
+              <button
+                type="button"
+                onclick="toggleDeliveredFromSummary('${client.id}')"
+                class="w-full sm:w-auto px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold flex items-center justify-center gap-1.5 transition select-none shadow-2xs ${
+                  client.delivered
+                    ? 'bg-pine-700 hover:bg-pine-800 text-white'
+                    : 'bg-white hover:bg-amber-50 text-amber-950 border-2 border-amber-400'
+                }"
+              >
+                <span>${client.delivered ? '✅' : '⬜'}</span>
+                <span>${client.delivered ? 'Consegnato' : 'Da consegnare'}</span>
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
     }
 
     function renderList() {
